@@ -1,0 +1,199 @@
+\section{Chosen-Plaintext Filtering (CPF)}
+\label{sec:CPF}\label{Chosen-Plaintext Filtering (CPF)}
+Trace-based white-box attacks descended from gray-box attacks, which are typically \emph{known-plaintext} attacks in their nature due to this setting being the most realistic in practice. In the white-box setting, however, there is no reason to follow this constraint. To this end, we present a general optimization technique exploiting the ability to record \emph{chosen-plaintext} traces\footnote{We remark that chosen-plaintext attacks in the white-box setting were already considered in a few previous works \cite{EC:BirUdo21,TCHES:TGLZ23}.} for handling large sets of selection vectors efficiently. This is particularly important due to the possibility that a white-box designer uses alternative representations or linear encodings \cite{Karroumi,ACNS:ABMT18}, which can be attacked by considering all relevant linear combinations of basic single-output-bit selection functions (in the case of 1-round AES, $16\times256\times255\approx10^6$ selection functions).
+
+The main idea of our optimization is to apply the \emph{divide-and-conquer} principle to the selection function detection in a white-box implementation. The goal is to separate the location of \emph{points of interest} from the recognition of the actual sensitive function. We achieve this by the means of \emph{chosen plaintext filtering} (CPF):
+
+\begin{enumerate}
+    \item (Location of points of interest)
+    The first step is to split selection functions into groups and, for each group, to sample plaintexts for which all the selection functions in the group are \emph{constant}. In the case of the usual $1^{\text{st}}$ round S-box targets in the AES, a group may correspond to plaintexts having one byte fixed to a constant. Indeed, all selection functions corresponding to that S-box would be constant (equal to 0 or 1) on all such plaintexts. Therefore, the set of distinct selection vectors (for that byte) consists of just the all-zero and the all-one vectors. Matching these selection vectors in the implementation would not immediately leak the secret key, but instead pinpoint potential points of interest for the second step. In the  AES above, these include intermediate variables which are functions only of the chosen plaintext byte (i.e., are independent of the other input bytes), but also, more importantly, (possibly filtered) linear combinations yielding such functions.
+    
+    \item (Selection function recognition)
+    Once the points of interest have been located, the usual attack techniques can be applied to distinguish the chosen plaintext on function inside the group. This may include a direct comparison of each trace point with each selection function (including correlation or exact matching), or algebraic matching techniques (\cf\autoref{subsec:LDA}), possibly filtered as in the main FLDA (\cf\autoref{sec:FLDA}).
+\end{enumerate}
+
+The grouping in the first phase can be rather broad, and thus yield many points of interest. For example, all intermediate variables in the circuit of one AES S-box in the first round (which make up for about 1/160=$0.63\%$ of a reference AES implementation) satisfy the detection criteria (being functions of the fixed input byte), but at the same time are difficult to exploit for key recovery. However, it is expected that the resulting number of interest points is much smaller than the original trace size. Therefore, the first phase should be viewed as a \emph{trace reduction} optimization. In addition, this technique provides insights into the structure of the studied implementation, which can be useful for a human reverse engineer.
+
+\begin{remark}
+Although serving a similar purpose, the data-dependency analysis (DDA) methods \cite{TCHES:GouRivWan20,TCHES:TGCX23} are independent of chosen plaintext filtering and can be combined with it. Roughly speaking, CPF determines the \emph{global} positions of interesting windows, while DDA determines the \emph{local} structure of the windows.
+\end{remark}
+
+\begin{remark}
+CPF can be also ``simulated'' in the usual \emph{known-plaintext} setting: from $256\mathcal{T}$ random plaintexts we can always select at least $\mathcal{T}$ traces with an input byte fixed to a constant, for any input byte, by the pigeonhole principle. For $\mathcal{T}=512$ this requires \num{130000} traces, which may take some time and storage, but should be feasible in most cases.
+\end{remark}
+
+\paragraph{Importance of preprocessing}
+As outlined above, the first phase is essentially searching for constant selection vectors inside the traces recorded for a specific set of plaintexts. For raw traces, this may yield many irrelevant points of interest, such as computed constants, negated variables, all linear gates, etc. Therefore, it is crucial to preprocess traces to remove this material. This can be done by preprocessing an additionally recorded set of traces for purely random plaintexts, recording the eliminated redundancies, and eliminating them from the group traces. 
+For this purpose, in the case of algebraic CPF  attacks, the previously developed RNR technique from \autoref{subsec:RNR} will play a crucial role.
+%In addition, this set of traces can be used in the second phase to distinguish the selection functions inside the group.
+More specific details are described below on the examples of chosen-plaintext-filtered LDA and FLDA workflows.
+
+%\medskip
+
+\paragraph{Optimizing plaintext grouping to reduce the number of traces}
+As currently described, the optimization requires recording $\mathcal{T}$ traces \emph{for each group}, where $\mathcal{T}$ is the number of traces required to detect the constant selection function using the main attack (such as LDA or FLDA in our case). In the case of AES described above, the attacker needs 16 distinct sets of traces, one per plaintext byte being fixed (and an extra set for random plaintexts). However, it is possible to significantly reduce the required number of traces. The idea is to combine several groups into a few very large groups, sample large pools of plaintexts for these large groups, and extend them with a few plaintexts targeting smaller groups. The last step is needed to differentiate the smaller groups from the larger group.
+
+\begin{example}
+\label{ex:cpf-optimize}
+In the case of AES, the attacker can record $\mathcal{T}-\epsilon$ traces for plaintexts with the first 8 bytes fixed to constants (and the other 8 bytes varying randomly), and $\mathcal{T}-\epsilon$ traces for plaintexts with the last 8 bytes fixed to constants (and the other 8 bytes varying randomly).
+%Denote these two sets by $S_L$ and $S_R$ respectively.
+Then, for each plaintext byte, an extra $\epsilon$ traces are recorded with this byte fixed to the constant value that this byte was set to in one of the large sets.
+%Denote these sets by $S_0,\ldots,S_{15}$.
+From all these traces, for each plaintext byte, it is possible to choose at least $\mathcal{T}$ traces for which the byte is constant (has the same value), while the other bytes are varying. As a result, the trace complexity is reduced from $16\mathcal{T}$ to $2\mathcal{T}+14\epsilon$. How large should the $\epsilon$ parameter be? Since its goal is to distinguish the fixed input byte from the other bytes in the same half, the selection functions associated with the non-fixed bytes must be non-constant in the current trace set. Assuming that the sensitive functions are balanced, it is sufficient to choose, say, $\epsilon=64$ to filter out irrelevant selection functions with probability $1-2^{-\epsilon}=1-2^{-64}$ each. For $\mathcal{T}=512$, this leads to a factor of 4 improvement in the trace complexity and approaches the factor of 8 as $T$ tends to infinity.
+\end{example}
+
+\begin{remark}
+\label{rem:nested-groups}
+The grouping of selection functions can be nested to reduce the cost of iterating over each group of selection functions. This is similar to the optimization described above but applies to the time complexity rather than to the trace complexity. For example, in the case of AES, we have 16 selection function groups, one per each plaintext byte. This adds a factor of 16 to the cost of the first step. To reduce this factor, we can first consider only two groups (one per each half of the plaintext). This would yield more false-positive points of interest, but still only a small fraction of the full trace. Then, these points of interest could be further sieved by using more fine-grained selection groups. This would have negligible cost since the algorithm's input would be of much smaller size than the original trace. However, for simplicity, we do not consider this optimization further.
+\end{remark}
+
+\subsection{Chosen-plaintext-filtered LDA}
+
+The most natural application of the CPF method is to the LDA attack. The procedure is summarised below and in \autoref{alg:cpf-lda}:
+\begin{enumerate}[itemindent=1.5em]
+\item[\textbf{Step 1:}] Record the required pool of traces, including a sufficient amount of plaintexts for each group of selection vectors and random plaintexts. If possible, this step should use the optimization described above and in \autoref{ex:cpf-optimize}.
+\item[\textbf{Step 2:}] Perform RNR on the general trace set (random plaintexts) and eliminate the corresponding redundant node vectors \emph{from all traces}.
+\item[\textbf{Step 3:}] For each selection function group:
+\begin{enumerate}
+    \item[(a)] Perform RNR on the corresponding set of reduced traces (for which all the selection functions in the group are constant) and record the \emph{kernel} information (i.e., which linear combinations of node vectors sum to a constant).
+    \item[(b)] Apply the kernel map to the general trace set, producing a new small trace set.
+    \item[(c)] Apply the usual LDA attack on the final compact trace set, using selection functions from the group as target candidates.
+\end{enumerate}
+\end{enumerate}
+
+The crucial step in the procedure is 3.a: it locates linear combinations of nodes that are constant when inside the chosen selection vector group. It is expected to significantly reduce the trace size. The exact reduction factor depends strongly on the underlying cipher, countermeasures, and design strategy.
+
+Often in practice the RNR step in 3.a produces at most 1 linear combination per most windows, or just a few of them. In these cases, it does not make sense to pass these vectors through full LDA procedure and parity check matrix computation but rather to do an exact matching with selection vectors (which can be done in $O(\W)$ bit operations and memory lookups using a precomputed hash table). If there is more than 1 vector in the window, it may still be cheaper to enumerate all their linear combinations exhaustively and perform an exact matching for each of the combinations. Indeed, an LDA matching requires at least 32 traces to ensure a low false-positive ratio, which leads to a complexity of about $32^3=2^{15}$ bit operations, and all linear combinations of 10 32-bit vectors can be enumerated with the same complexity. We emphasize that using exact matching in this step instead of LDA does not decrease the quality of the attack: the actual linear matching part has already happened in the RNR in step 3.a.
+
+% this may be cut 
+\begin{proposition}
+The procedure described above (and in \autoref{alg:cpf-lda}) produces equivalent results as the LDA attack applied to the full set of traces.
+\end{proposition}
+\begin{proof}
+It is easy to verify that a selection function that is non-constant on the full set of traces, but which is recoverable using the LDA attack, must be constant on the fixed-group set of traces and thus will be caught by step 3.a, and recognized by step 3.c. Additional false positives may happen due to a virtual increase in the window size due to shrinkage of the trace. These can be avoided (if needed) by tracking the indexes of the linear combinations and dropping matches with distances bigger than the window size.
+\end{proof}
+
+\begin{algorithm}[htbp]
+    \caption{Chosen-plaintext-filtered LDA (CPF-LDA)}
+    \label{alg:cpf-lda}
+    \begin{algorithmic}[1]
+    \Require
+    \Statex \bull LDA parameters (window) (\cf\autoref{alg:revLDA})
+    \Statex \bull %\textbf{Step 1:}
+    Groups $[(P_1,S_1),\ldots,(P_{g},S_{g})]$, $P_i$ a set of plaintexts and $S_i$ a set of selection functions constant on $P_i$
+    \Ensure Selection vectors corresponding to candidate key guesses, if any
+    \State %\textbf{Step 2:}
+    $\mathcal{T}_{\$} \gets$ a set of traces on random plaintexts
+    \State $B \gets$ indexes of \emph{non-redundant} nodes from RNR($\mathcal{T}_{\$}$) (\cf\autoref{subsec:RNR})
+    
+    \For{$i \in \{1,\ldots,g\}$}
+        \State %\textbf{Step 3 (a):} 
+        $\mathcal{T}_{i} \gets$ traces on plaintexts from $P_i$
+        \State $K_{i} \gets$ \emph{kernel} information from RNR($\mathcal{T}_{i}\mid_{B}$) (linear relations), where $\mathcal{T}_i\mid_B$ denotes traces restricted to non-redundant nodes from $B$
+        \State % \textbf{Step 3 (b):} 
+        $\mathcal{T}_{\$,i} \gets K_{i}(\mathcal{T}_{\$})$ (compute new traces by applying the kernel $K_i$ to $\mathcal{T}_{\$}$)
+        \State % \textbf{Step 3 (c):} 
+        Apply Exact matching/LDA to traces $\mathcal{T}_{\$,i}$ and selection vectors $S_i$
+    \EndFor
+    \end{algorithmic}
+    \small
+    The correspondence between the steps described in the text and this algorithm is as follows. Step 1 refers to the preparation of inputs for the algorithm. Step 2 is implemented by lines 1-2. The loop of Step 3 is defined by line 3. Then, step 3.a is done in lines 4-5, step 3.b is done in line 6, and step 3.c is performed in line 7.
+\end{algorithm}
+
+\paragraph{Complexity}
+The cost of the CPF-LDA phase 1 (locating points of interest) is equal to $g+1$ times the cost of $RNR$, which is $O(\W^{\omega})$ per window of size $\W$ and $g$ selection vector groups. The cost of phase 2 (matching selection functions) depends on the number of points of interest and is equal to $O(|\K_i|\W)$ for matching selection vector group $\K_i$ per one point of interest, using the exact matching method (this assumes that points of interest are sparsely placed). The total complexity of CPF-LDA can thus be estimated by $O((\numnodes)\W^{\omega-1}g + |\K|\tau\numnodes)$ for a window of size $\W$, window step $O(\W)$, $\numnodes$-node traces, selection vector set $\K=\bigcup_i \K_i$, and $\tau\numnodes$ points of interest.
+%This assumes a sliding window step $\bigO(\W)$, for example $\W/4$.
+%For example, in the case of AES, we can get complexity $16\numnodes\W^{\omega-1}+2^{20}\tau\numnodes$, and
+In our experiments, we observed values of $\tau$ on the magnitude of $3$\,-\,$5\%$. Compared to the optimized LDA complexity from \autoref{subsec:LDAoptimization}, equal to $\bigO((\numnodes)\W^{\omega-1} + |\K|(\numnodes))$, the optimization leads to the factor $\tau$ improvement, assuming that the second term dominates (which is the case of a large number of selection functions). We remark that this is a rough estimate based on practical considerations and reasonable assumptions about the attacked implementation. In principle, the factor $g$ in the first term can be removed by implementing the nesting grouping optimization (see \autoref{rem:nested-groups}). An example breakdown of an application of CPF-LDA and CPF-FLDA is described in \autoref{tab:cpf}.
+
+\subsection{Chosen-plaintext-filtered FLDA}
+
+The idea of applying the CPF optimization to FLDA is similar to the LDA case. For this, we need a filtered version of RNR, which reports non-redundant nodes and kernel information \emph{per each filtered} window. It is a direct application of filtering to RNR.
+
+\begin{definition}[FRNR]
+\emph{Filtered RNR} (FRNR) is a combination of general filtering (\autoref{alg:FiltWindow}) and RNR (\autoref{subsec:RNR}). It takes as input the window size and a set of traces, and it outputs a list of triplets (filter position, indexes of non-redundant nodes in the window that has been filtered, kernel of the redundant window).
+\end{definition}
+
+\begin{proposition}
+FRNR can be computed in time $\mathcal{N}\W^\omega$ for $\mathcal{N}$ nodes and window $\W$.
+\end{proposition}
+
+We are now ready to describe the CPF-FLDA procedure. We assume that all trace sets are processed through RNR first so that simple linear redundancies are excluded from the output of FRNR (but the filter nodes are chosen from the complete list of nodes, as in the compatibility remark from \autoref{subsec:RNR}).
+We apply FRNR to the random trace set and focus on the filtered-non-redundant nodes. Note that we only need to store information about windows containing redundant nodes. In the next step, for each selection group, we apply FRNR to the corresponding restricted set of traces and now record the kernel information. This information describes filter positions coupled with linear combinations of nodes that are constant on the current selection group. Finally, we apply this kernel (together with filtering) to the random set of traces and apply exact matching/LDA to the resulting vectors, targeting selection vectors from the current group. Note that, due to filtering, the size of the produced columns would vary in some range. Therefore, it is not convenient to write down the resulting vectors in a trace file; we apply the desired testing method to computed vectors on the fly. The procedure is summarized in \autoref{alg:cpf-flda}.
+
+\begin{algorithm}[htbp]
+\small
+    \caption{Chosen-plaintext-filtered FLDA (CPF-FLDA)}
+    \label{alg:cpf-flda}
+    \begin{algorithmic}[1]
+    \Require
+    \Statex \bull Groups $[(P_1,S_1),\ldots,(P_{g},S_{g})]$, $P_i$ a set of plaintexts and $S_i$ a set of selection functions constant on $P_i$
+    \Statex \bull FLDA parameters (window)
+    \Ensure Selection vectors corresponding to candidate key guesses, if any
+    \State $\mathcal{T}_{\$} \gets$ a set of traces on random plaintexts
+    %\State $B \gets$ indexes of \emph{non-redundant} nodes from RNR($T_{\$}$)
+    \State $I_{\$} \gets$ pairs (filter position, list of non-redundant vectors in the window) from FRNR($\mathcal{T}_{\$}$) \\
+    \hspace{2.5em}Note: sufficient to store pairs only for windows with redundancies
+    \For{$i \in \{1,\ldots,g\}$}
+        \State $\mathcal{T}_{i} \gets$ traces on plaintexts from $P_i$
+        %\State \emph{Optional}: perform RNR on $T_i$ to optimize the next step
+        \State $R_{i} \gets$ pairs (filter position, window kernel) from 
+        FRNR$(\mathcal{T}_{i}\mid_{I_{\$}})$, 
+        where FRNR is applied to the traces $\mathcal{T}_{i}$ restricted to nodes from $I_{\$}$ depending on the filter position
+
+        \For{$(f,k) \in R_i$}
+        \State Filter traces $\mathcal{T}_{\$}$ at position $f$ and apply the kernel matrix $k$ to the window
+        \State Apply exact matching/LDA to the result, using selection functions from $S_i$
+        \EndFor
+    \EndFor
+    \end{algorithmic}
+    \small \textbf{Remark}: In FRNR, filter nodes should be iterated over the original trace (including linearly redundant nodes), while window nodes should be selected only from non-redundant ones (to reduce time and to separate targets for CPF-LDA and CPF-FLDA).
+\end{algorithm}
+% =====================================
+
+%Observe that we store redundant nodes from the first call to FRNR (see $R_\$$ in line 3 of \autoref{alg:cpf-flda}), although later we focus on the non-redundant nodes (the call $\text{FRNR}(T_i, \overline{R_\$})$). The idea is that we expect a very small number of redundant nodes (per each selection function group) compared to the number of non-redundant nodes. This complement trick is used solely to reduce the storage/memory consumption of the algorithm (in our implementation, we write/read the information $R_\$$ to/from a file).
+
+\paragraph{Complexity}
+The cost of the CPF-FLDA phase 1 (locating points of interest) is equal to $g+1$ times the cost of FRNR, which is $\bigO(\W^{\omega})$ per window of size $\W$ and $g$ selection vector groups (however, compared to CPF-LDA, the FLDA is forced to use sliding window step 1). The cost of phase 2 (matching selection functions) again depends on the number of points of interest and is equal to $\bigO(|\K_i|\W)$ for matching selection vectors group $\K_i$ per one point of interest, using the exact matching method. The total complexity of CPF-FLDA can thus be estimated by $\bigO((\numnodes)\W^{\omega}g + \K\W\tau(\numnodes))$ for a window of size $\W$, $\numnodes$-node traces, selection vectors $\K=\bigcup_i \K_i$, and $\tau(\numnodes)$ points of interest. In our experiments, we observed values of $\tau$ on the magnitude of $0.1-0.3\%$ per group (as a fraction of the original number of nodes in the circuit; the total number of filtered positions to be considered by plain FLDA is bigger by a factor $\W$).
+%For example, in the case of AES, we can get complexity $16(\numnodes)\W^{\omega}+2^{20}\W\tau$, and in our experiments we observed values of $\tau$ on the magnitude of $0.2\%\times (\numnodes)\W$, leading to an estimated number of operations $(\numnodes)\W^3(16\W+2^{11})$. We remark that this is a rough estimate based on practical considerations and reasonable assumptions about the attacked implementation. In principle, the factor $g$ in the first term can be removed by implementing the nesting grouping optimization (see \autoref{rem:nested-groups}).
+An example breakdown of an application of CPF-LDA and CPF-FLDA is described in \autoref{tab:cpf}.
+
+\newcommand{\arrw}{\rotatebox[origin=c]{180}{$\Lsh$}}
+\newcommand{\arrx}{\phantom{\rotatebox[origin=c]{180}{$\Lsh$}}}
+
+\begingroup
+\setlength{\tabcolsep}{5.4pt}
+\begin{table}[htbp]
+\caption{Evolution of the number of nodes and time costs for steps of CPF-LDA and CPF-FLDA, on the example of 5-round AES implementation protected by SEL$_{2,5}$ from \texttt{wboxkit} / CHES 2022 white-box tutorial, targeting all $2^{16}$ selection vectors per byte. The RNR window size is set to 250 and the FRNR window size is set to 100. CPF-FLDA successfully recovers the selected key bytes. Standard FLDA with all the selection vectors requires more than 33 hours for the same result (1 key byte recovery).}
+\label{tab:cpf}
+\centering
+\small
+\begin{tabular}{lrrr}
+Step & Time & \#nodes & Perc.\\
+\midrule
+Initial circuit &  & \num{1300}k & 100\% \\
+Transpose and RNR on random traces & 2.3min &  & \\
+\arrw~Redundant nodes & & \num{717}k & 55\%  \\
+\arrw~Non-redundant nodes & & \num{584}k & 45\% \\
+\arrx~\arrw~Transpose and RNR on group traces (1/16 groups) & 2.3min & & \\
+\arrx~\arrx~\arrw~Redundant nodes & & \num{52}k & 4\%  \\ % 769k
+\arrx~\arrx\hspace{0.29em}$\mid$\arrx~\arrw~CPF-LDA (1/16 groups) & 2min &  & \\
+\arrx~\arrx~\arrw~Non-redundant nodes &  & \num{532}k & 41\% \\
+\arrx~\arrx~\arrx~\arrw~FRNR on random traces & 36min &  & \\
+\arrx~\arrx~\arrx~\arrx~\arrw~Non-redundant (filter position, node) pairs & & \num{42}M & 99\% \\
+\arrx~\arrx~\arrx~\arrx~\arrx~\arrw~FRNR on group traces (1/16 groups) & 33min & &  \\
+\arrx~\arrx~\arrx~\arrx~\arrx~\arrx~\arrw~Redundant filter positions & &  \num{3009} & 0.23\% \\
+\arrx~\arrx~\arrx~\arrx~\arrx~\arrx~\arrx~\arrw~CPF-FLDA (1/16 groups) & 5 min &  &\\
+\end{tabular}
+\end{table}
+\endgroup
+
+\subsection{Combining CPF with other attacks}
+
+The CPF technique can be combined with other white-box attacks, directly or with some additional work, achieving its main goal: reducing the cost of considering a large number of selection vectors.
+
+CPF-HDDA is a natural extension of CPF-LDA. However, it is not directly clear how to implement the preprocessing step, which should exclude higher-degree redundancies of the random trace set from higher-degree redundancies of the group trace sets. This does not prevent the application but may return a larger amount of points of interest.
+
+CPF-(HO)DCA performs correlation of node vectors / their combinations with a constant selection vector inside each group. This only requires to compute the weight of the vector inside the chosen trace set. Afterward, the located points of interest can be fully checked for correlation against respective selection vectors.
+
+CPF-WBLPN specializes the LPN problem into the low-weight codeword problem when the target selection function is constantly zero. This renders the basic PooledGauss algorithm \cite{C:EssKubMay17,TCHES:ChaUdo23} invalid since the selected square submatrix has to be invertible for the algorithm to work but the target zero vector implies non-full rank. This can be solved by applying low-weight-codeword formulations of LPN algorithms (for example, \cite{CanteautChabaud}), or by only considering selection functions with value 1.

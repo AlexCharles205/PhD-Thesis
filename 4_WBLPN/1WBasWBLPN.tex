@@ -1,0 +1,157 @@
+\section{Security of White-box Countermeasures as an LPN Problem}
+\label{sec:relating}
+
+In this section, after a quick introduction of some notations, we will first present in \autoref{subsec:LPNProblem} the Learning Parity with Noise problem in the general case, as well as its expression in matrix form when asking the oracle for multiple queries. Then, using the definition of \textit{noise rate} of a masking scheme polynomial from \autoref{def:noiserate}, we explain in \autoref{subsec:RelatingLPN} that searching for combinations of node vectors for a masking scheme polynomial of noise rate $\tau$ in a window of size $\W$ can be related to an LPN instance of dimension $\W$ and noise rate $\tau$.
+
+\subsection{Masking scheme polynomial}
+\label{subsec:MaskingSchemePolynomial}
+
+In this work, we will use the definition of masking scheme Polynomial to simplify the notations.
+
+\begin{definition}
+    For a given $s$-share masking scheme, its \textit{masking scheme polynomial} is defined as the corresponding decoding function as a polynomial in $\F_2[x_1, \cdots, x_s]$.
+\end{definition}
+
+\begin{definition}
+By the \textit{degree of a masking scheme} we call the degree $\deg(P)$ of its masking scheme polynomial $P\in\F_2[x_1, \cdots, x_s]$.
+\end{definition}
+
+
+\begin{definition}
+    Given a masking scheme polynomial $P\in\F_2[x_1, \cdots, x_s]$, we denote the linear part of $P$ by $\lin(P)\in\F_2[x_1, \cdots, x_s]$ and call it the \textit{linear part of the masking scheme}.
+\end{definition}
+
+\begin{definition}
+\label{def:maskschemepoly}
+    We denote the masking scheme polynomial consisting of $\ell$ different linear shares and one monomial of degree $d$ that is not divisible by any of the variables of its linear part by $P_{\ell,d}$:
+    \[
+    P_{\ell,d} = x_1 + \cdots + x_{\ell} ~+~ x_{\ell+1}x_{\ell+2}\cdots x_{\ell+d}~\in~\F_2[x_1,\cdots,x_{\ell+d}]
+    \]
+\end{definition}
+For instance, $P_{2,3}(x_1,x_2,x_3,x_4,x_5)=x_1\oplus x_2\oplus x_3x_4x_5$ has $\deg(P_{2,3})=3$ and $\lin(P_{2,3})=x_1\oplus x_2$. More generally, $\deg(P_{\ell,d})=d$ and $\lin(P_{\ell,d})$ contains $\ell$ variables. 
+The masking scheme polynomials of the ISW scheme can be expressed by $P_{\ell,0}$ for a positive integer $\ell$. Similarly, the scheme of \cite{AC:BirUdo18} has masking scheme polynomial $P_{1,2}$. Finally, the generalized SEL-masking scheme includes all $P_{\ell,d}$, $\ell \ge 1, d \ge 2$, although \cite{TCHES:SekEisLis21} provided concrete gadgets and security proofs only for $d \in \{2, 3\}$.
+
+\subsection{Learning parity with noise problem}
+\label{subsec:LPNProblem}\index{Learning Parity with Noise (LPN)}
+\begin{definition}
+    The $LPN_{\nu,\tau}$ problem comes with two parameters: the dimension $\nu$ and the noise rate $\tau$, $0 \le \tau < 1/2$. The goal is to retrieve a secret $\Vec{x} \in \mathbb{F}_2^\nu$ generated uniformly at random, by having access to an oracle returning $\Vec{a}\in \mathbb{F}_2^\nu$ and $b\in\mathbb{F}_2$, such that:
+    \begin{align*}
+    \langle\Vec{a},\Vec{x}\,\rangle+e&=
+    \begin{bmatrix}
+        a_1 \cdots a_\nu
+    \end{bmatrix}
+    \begin{bmatrix}
+        x_1 \\
+        \vdots \\
+        x_\nu
+    \end{bmatrix}
+\end{align*}
+where $\Vec{a}\in\mathbb{F}_2^\nu$ is sampled uniformly at random on each query, and $e \in \mathbb{F}_2$ is sampled at random with $\Pr[e=1]=\tau$ on each query.
+    
+\end{definition}
+
+After $\mathcal{T}$ queries,
+we can collect the sampled vectors $\Vec{a}$ 
+in a matrix $M$, the sampled errors $e$ in a vector $\Vec{e}$, and the results $b$ in a vector $\Vec{b}$. Since the searched solution vector $\Vec{x}$ does not change, we obtain a matrix-vector formulation of the problem:
+\[
+    M  \Vec{x}+\Vec{e}=
+    \left[ {\begin{array}{ccc}
+        a_{1,1} & \cdots & a_{1,\nu} \\
+        \vdots  & \vdots & \vdots \\
+        a_{\mathcal{T},1} & \cdots & a_{\mathcal{T},\nu}
+    \end{array} } \right]
+    \begin{bmatrix}
+        x_1 \\
+        \vdots \\
+        x_k
+    \end{bmatrix}
+    +
+    \begin{bmatrix}
+        e_1 \\
+        \vdots \\
+        e_\mathcal{T}
+    \end{bmatrix}
+    =
+    \begin{bmatrix}
+        b_1 \\
+        \vdots \\
+        b_\mathcal{T}
+    \end{bmatrix}
+\]
+where (in the standard LPN problem) $\Pr[a_{i,j}=1]=1/2$ for all $i,j,$ and $\Pr[e_i=1]=\tau$ for all $i$.
+
+We write $(M,\Vec{b})\gets LPN^\mathcal{T}_{\nu,\tau}$ to denote the matrix-vector representation of $\mathcal{T}$ samples.
+
+\subsection{Relation between LPN and White-box Countermeasures}
+\label{subsec:RelatingLPN}
+
+\paragraph{Case of masking schemes}
+
+Let us suppose that we have a subset of nodes containing (among other unrelated nodes) all the shares of the masked sensitive bit $s$ corresponding to the resulting bit of a selection function $F$ (c.f. \autoref{subsec:SelectionFunction}).
+Furthermore, assume that the masking scheme polynomial $P \in \F_2[x_1,\cdots,x_n]$ is known.
+The goal is to find if there exists a combination $(\overrightarrow{N_1}, \cdots, \overrightarrow{N_s})$ of $s$ different node vectors among the $\W$ available in the subset of nodes and a selection vector $\overrightarrow{S_k}$ such that $P(\overrightarrow{N_1}[t], \cdots, \overrightarrow{N_n}[t])=F_k(t)=\overrightarrow{S_k}[t]$ for all $t \in \{1, \cdots, \mathcal{T}\}$.
+
+The key idea to conceive the relation between this problem and LPN is to understand that we can consider the non-linear monomials of the masking scheme polynomial as noise.
+
+\begin{definition}
+    The \textit{noise rate} $\tau$ of a masking scheme polynomial is equivalent to the noise rate definition given in \autoref{def:noiserate}.
+\end{definition}
+
+\begin{remark}
+The noise rate of a polynomial $P$ could be defined by the error of its best linear approximation, which in turn can be computed from the maximum absolute value of the Walsh transform $\hat{P}$ of $P$ (computed in time $\mathcal{O}(n2^n)$): $\tau = 1/2-2^{-n-1}\cdot\max_{a\in \F_2^n,a\ne0} |\hat{P}(a)|$.
+\end{remark}
+
+\begin{proposition}
+For any $\ell \ge 1, d \ge 2$, the scheme polynomial $P_{\ell,d}$ (\textit{c.f} \autoref{def:maskschemepoly}) has a noise rate $\tau=\frac{1}{2^d}$.
+\end{proposition}
+
+For a hypothetical masking scheme with the masking scheme polynomial \[
+P(x_1,x_2,x_3,x_4,x_5,x_6)=
+x_1 \oplus x_2x_3 \oplus x_4x_5x_6
+\]
+we would have noise rate
+\begin{align*}
+    \tau &= \mathbb{P}(x_2x_3 \oplus x_4x_5x_6 = 1) \\
+         &= \mathbb{P}(x_2x_3 = 1) \mathbb{P}(x_4x_5x_6 = 0) + \mathbb{P}(x_2x_3 = 0) \mathbb{P}(x_4x_5x_6 = 1) = 5/16
+\end{align*}
+
+In general, if all monomials of degree superior to two are uncorrelated, one can use the piling-up lemma \cite{EC:Matsui93} to compute the noise rate of a given polynomial. For any masking scheme, it is always possible to compute the probability of the nonlinear part to be equal to zero from the full truth table, either by direct computations or by the FWHT algorithm \cite{FinoA76}.
+
+So, given a $s$-bit input chosen uniformly at random in $\F_2^s$ and an $s$-share masking scheme polynomial $P$, there is a probability $1-\tau$ that higher-degree monomials can be ignored in the computation, meaning that the computation is effectively linear. In this case, given $\lin(P)$, the polynomial consisting of all monomials of $P$ of degree 1, among all $x \in \F_2^s$ there is a probability $1-\tau$ that $P(x)=\text{lin}(P)(x)$. 
+
+\paragraph{Case of dummy shuffling}
+
+Consider an implementation protected by the linear ISW masking with $\ell$ shares and dummy shuffling with $t$ dummy slots (in addition to the right slot). The linear combination of all the $\ell$ shares inside one slot correlates to the protected sensitive value, since it is precisely equal to the sensitive value when the slot is right (probability $\frac{1}{t+1}$) and equal to a random unrelated value otherwise (probability $\frac{t}{t+1}$). If the sum of the shares is balanced when the slot is dummy (i.e., is equal to 1 with probability 1/2), then we get the noise rate $\tau = \frac{t}{t+1}\cdot\frac{1}{2}$. However, the construction of \cite{EC:BirUdo21} allows intermediate functions with weight 1/4. Such functions have an error of only 1/4 when the selection function is equal to 0. Therefore, the noise rate $\tau$ can in principle drop to $\tau = \frac{t}{t+1}\cdot\frac{1}{4}$, which is the lower bound proven in \cite{EC:BirUdo21}. Thus, the actual value of $\tau$ can lie in the range $\left[\frac{t}{t+1}\cdot\frac{1}{4}, \frac{t}{t+1}\cdot\frac{1}{2}\right]$, depending on the protected circuit and details of the linear masking. From the designer's perspective, the pessimistic value $\tau=\frac{t}{t+1}\cdot\frac{1}{4}$ should be studied. From the attacker's perspective, this value might not always be reachable and so $\tau = \frac{t}{t+1}\cdot\frac{1}{2}$ has to be used to ensure the success of the attack.
+
+
+\paragraph{Modeling the problem by LPN}
+
+We have seen that in the LPN problem, one can ask for any number of noisy linear equations. This will correspond in the white-box context to creating as many traces as needed. We will denote this number of traces / noisy linear equations by $\mathcal{T}$. Similarly, we have also seen that the study in the white-box context will be performed within a sliding window. This almost (\textit{c.f.} \autoref{subsec:PGWB}) corresponds to the dimension of the LPN problem. We will denote the window size by $\W$.
+
+Denoting the trace matrix part in the window by $M$, we can write the problem as follows:
+\begin{align*}
+    &M \, \Vec{x}+\Vec{e} =
+    \begin{bmatrix}
+        \overrightarrow{N_1}[1], & \cdots & \overrightarrow{N_\W}[1] \\
+        \vdots &\vdots &\vdots \\
+        \overrightarrow{N_1}[T], & \cdots & \overrightarrow{N_\W}[T]
+        \end{bmatrix}
+    \begin{bmatrix}
+        x_1 \\
+        \vdots \\
+        x_\W
+    \end{bmatrix}
+    +
+    \begin{bmatrix}
+        e_1 \\
+        \vdots \\
+        e_T
+    \end{bmatrix}
+    = \overrightarrow{S_k} \\  
+&\text{with}~\Pr[e_i=1] = \tau~
+    \text{for all}~i \in \{1,\cdots,T\}
+\end{align*}
+
+For a key byte guess $k\in\K$, we are searching for the best linear combination of the columns of the sliding window matrix $M$, represented by the vector $\Vec{x}$, such that we minimize the \textit{Hamming Weight} (HW) of $\Vec{e} = M \overrightarrow{x}+\overrightarrow{S_k}$. Searching for such a linear combination is equivalent to solving LPN, as we want to find $\Vec{x}$ while not knowing $\Vec x$ and $\Vec{e}$, the latter being the error vector caused by the noise of the masking scheme polynomial's approximation. 
+
+With the Law of Large Numbers, if all the linear shares are contained within this window, there exists, for enough traces and a correct key byte guess $k$, $\Vec{x}$ such that $\HW(M \Vec{x}+\overrightarrow{S_k})\xrightarrow{} \tau \, \mathcal{T}$ when the number of traces $\mathcal{T}\rightarrow +\infty$. Conversely, if at least one of the linear shares is not contained in the window or for a wrong key byte guess, we can expect $\HW(M \Vec{x}+\overrightarrow{S_k})\xrightarrow{} \mathcal{T}/2$ for any $\Vec{x}$ and $k$ when the number of traces $\mathcal{T}\rightarrow +\infty$. For a constant $\tau < 1/2$, these two distributions can be distinguished with a sufficient number $\mathcal{T}$ of traces.

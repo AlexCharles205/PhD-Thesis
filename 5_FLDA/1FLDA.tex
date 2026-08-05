@@ -1,0 +1,319 @@
+\section{Filtered Linear Decoding Analysis}
+\label{sec:FLDA}
+As presented in \autoref{subsec:SEL}, the SEL masking scheme is broken by HDDA and HODCA, which are exponential in time and trace number concerning the degree and the number of linear shares of SEL. Similarly, WBLPN \cite{TCHES:ChaUdo23} is faster than these two attacks if the degree of SEL is high enough, but it has exponential time complexity in the window size. In this section, we present the filtering preprocessing method that can be combined with any trace-based attack. Thereafter, we show that when combined with LDA, it can break the SEL masking scheme in quartic time (in the sliding window's size) independently from SEL's degree or number of linear shares.
+
+%while having a linear trace complexity. 
+%As presented in \autoref{subsec:SEL}, for higher instances of SEL masking scheme, HDDA, and HODCA are outperformed by WBLPN, while remaining slow. In this section, we will present a new very efficient automated attack that breaks (but is not restrained to) any instances of SEL masking scheme with a complexity that only depends on the window size.
+
+\subsection{The Filtering Methodology}
+\label{subsec:filtering}\index{Filtering}
+
+\emph{Filtering} can be described as a preprocessing method, which can be combined with any local attack. Its broad goal is to deactivate a small amount of randomness in the implementation, which in turn should weaken the employed countermeasures.
+%Given a window, filtering is an algorithm that has to be applied before applying any other attack to nullify one of the monomials of the decoding function.
+This is done by selecting a \textit{node vector} (\cf \autoref{subsec:traces}) in the given subset of nodes and \emph{filtering} traces, keeping only the traces where the node value is equal to zero. The process is repeated for each node vector in the subset as the filtering source.
+The algorithm allowing to perform a filtered version of any chosen attack $\A$ is depicted in \autoref{alg:FiltWindow}.
+
+\begin{example}
+    \label{ex:filtering}
+    Suppose an implementation is protected by the $SEL_{2,2}$ masking scheme that transforms every bit $x$ of the implementation into four shares $(x_1,x_2,x_3,x_4)$ satisfying $x=x_1 \oplus x_2 \oplus x_3x_4$. Then, by running a sliding window method (\cf\autoref{alg:SlidingWindow}) with a window size $\W=9$ and $T=15$ traces, we will catch at some point the shares $x_1$, $x_2$, $x_3$, and $x_4$ corresponding to the \textit{selection function} inside a window, among other unrelated nodes.
+    
+    Even if we don't know which node vectors correspond to the shares of the secret variable, we can filter iteratively every node vector of the window as shown in \autoref{fig:examplefilt}. Filtering a new vector corresponds to selecting a column of the window, and keeping only lines of the window in which the selected node vector is equal to zero. At some point, we will filter one of the shares corresponding to the non-linear part of the masking scheme, in our case $x_3$ or $x_4$.
+    \begin{center}
+        \begin{figure}[H]
+            \centering
+            \includegraphics[width=\linewidth]{5_FLDA/FLDAexample.png}
+            \caption{Filtering the fifth column (inside the rectangle) of a window corresponding to one of the non-linear shares of the decoding function of $SEL_{2,2}$, making the problem linear.}
+            \label{fig:examplefilt}
+        \end{figure}
+    \end{center}
+    % \begin{center}
+    %     \begin{figure}[H]
+    %     \begin{tikzpicture}[scale=1.2]
+    %         \begin{scope}[xshift=0pt]
+    %             \matrix(M1)[matrix of math nodes,left delimiter={(},right delimiter={)}]{
+    %             0 & 1 & 0 & 1 & 0 & 1 & 1 & 1 & 1\\
+    %             1 & 0 & 1 & 1 & 1 & 1 & 0 & 0 & 1\\
+    %             0 & 1 & 0 & 0 & 0 & 1 & 1 & 0 & 1\\
+    %             0 & 0 & 0 & 1 & 0 & 1 & 1 & 0 & 1\\
+    %             0 & 0 & 0 & 1 & 0 & 1 & 1 & 1 & 1\\
+    %             1 & 1 & 1 & 0 & 0 & 1 & 1 & 1 & 0\\
+    %             1 & 0 & 0 & 0 & 1 & 1 & 1 & 1 & 1\\
+    %             1 & 0 & 1 & 1 & 1 & 0 & 1 & 1 & 0\\
+    %             1 & 1 & 1 & 1 & 1 & 0 & 0 & 0 & 0\\
+    %             0 & 0 & 0 & 1 & 0 & 0 & 1 & 0 & 1\\
+    %             0 & 0 & 0 & 1 & 0 & 0 & 1 & 0 & 1\\
+    %             0 & 1 & 0 & 0 & 1 & 1 & 1 & 0 & 0\\
+    %             0 & 1 & 1 & 1 & 1 & 1 & 1 & 1 & 1\\
+    %             1 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 1\\
+    %             0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0\\
+    %                     };
+    %             \draw[thick,red](M1-2-1.west)--(M1-2-9.east);
+    %             \draw[thick,red](M1-7-1.west)--(M1-7-9.east);
+    %             \draw[thick,red](M1-8-1.west)--(M1-8-9.east);
+    %             \draw[thick,red](M1-9-1.west)--(M1-9-9.east);
+    %             \draw[thick,red](M1-12-1.west)--(M1-12-9.east);
+    %             \draw[thick,red](M1-13-1.west)--(M1-13-9.east);
+    %             \node[above=10pt of M1-1-2] (top-1) {$x_1$};
+    %             \node[above=10pt of M1-1-4] (top-1) {$x_2$};
+    %             \node[above=10pt of M1-1-5] (top-1) {$x_3$};
+    %             \node[above=10pt of M1-1-8] (top-1) {$x_4$};
+    %             \draw (M1-1-5.north west) rectangle (M1-15-5.south east);
+    %         \end{scope}
+    %         \begin{scope}[xshift=84pt]
+    %             \matrix(V1)[matrix of math nodes,left delimiter={(},right delimiter={)}]{
+    %             0 \\
+    %             1 \\
+    %             1 \\
+    %             1 \\
+    %             1 \\
+    %             1 \\
+    %             1 \\
+    %             0 \\
+    %             0 \\
+    %             1 \\
+    %             1 \\
+    %             1 \\
+    %             1 \\
+    %             0 \\
+    %             1 \\
+    %                     };
+    %             \draw[thick,red](V1-2-1.west)--(V1-2-1.east);
+    %             \draw[thick,red](V1-7-1.west)--(V1-7-1.east);
+    %             \draw[thick,red](V1-8-1.west)--(V1-8-1.east);
+    %             \draw[thick,red](V1-9-1.west)--(V1-9-1.east);
+    %             \draw[thick,red](V1-12-1.west)--(V1-12-1.east);
+    %             \draw[thick,red](V1-13-1.west)--(V1-13-1.east);
+    %             \node[above=10pt of V1-1-1] (top-1) {$x_1 \oplus x_2 \oplus x_3x_4$};
+    %         \end{scope}
+    %         \begin{scope}[xshift=105pt]
+    %             \draw [->, thick](0,0) -- (1,0);
+    %         \end{scope}
+    %         \begin{scope}[xshift=200pt]
+    %             \matrix(M2)[matrix of math nodes,left delimiter={(},right delimiter={)}]{
+    %             0 & 1 & 0 & 1 & 0 & 1 & 1 & 1 & 1\\
+    %             0 & 1 & 0 & 0 & 0 & 1 & 1 & 0 & 1\\
+    %             0 & 0 & 0 & 1 & 0 & 1 & 1 & 0 & 1\\
+    %             0 & 0 & 0 & 1 & 0 & 1 & 1 & 1 & 1\\
+    %             1 & 1 & 1 & 0 & 0 & 1 & 1 & 1 & 0\\
+    %             0 & 0 & 0 & 1 & 0 & 0 & 1 & 0 & 1\\
+    %             0 & 0 & 0 & 1 & 0 & 0 & 1 & 0 & 1\\
+    %             1 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 1\\
+    %             0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0\\
+    %                     };
+    %             \node[above=10pt of M2-1-2] (top-1) {$x_1$};
+    %             \node[above=10pt of M2-1-4] (top-1) {$x_2$};
+    %             \node[above=10pt of M2-1-5] (top-1) {$x_3$};
+    %             \node[above=10pt of M2-1-8] (top-1) {$x_4$};
+    %             \draw (M2-1-5.north west) rectangle (M2-9-5.south east);
+    %         \end{scope}
+    %         \begin{scope}[xshift=284pt]
+    %             \matrix(V2)[matrix of math nodes,left delimiter={(},right delimiter={)}]{
+    %             0 \\
+    %             1 \\
+    %             1 \\
+    %             1 \\
+    %             1 \\
+    %             1 \\
+    %             1 \\
+    %             0 \\
+    %             1 \\
+    %                     };
+    %             \node[above=5pt of V2-1-1] (top-1) {$=x_1 \oplus x_2$};
+    %             \node[above=0pt] at (top-1.north) {$x_1 \oplus x_2 \oplus x_3x_4$};
+    %         \end{scope}
+    %     \end{tikzpicture}
+    %     \caption{Filtering the fifth column (inside the rectangle) of a window corresponding to one of the non-linear shares of the decoding function of $SEL_{2,2}$, making the problem linear.}
+    %     \label{fig:examplefilt}
+    % \end{figure}
+    % \end{center}
+    \vspace{-1em}
+    If we manage to filter one of the shares corresponding to the non-linear part (in our example $x_3$ or $x_4$) while having the shares of the linear part ($x_1$ and $x_2$) inside the window, we make the problem linear. In \autoref{fig:examplefilt}, we managed to filter $x_3$ out, therefore the decoding function of $SEL_{2,2}$ becomes: $x_1\oplus x_2\oplus 0\cdot x_4=x_1\oplus x_2$ and is now susceptible to Linear Decoding Analysis attacks (\cf\autoref{alg:revLDA}). This procedure leads to our FLDA algorithm explained in the next \autoref{subsec:FLDA}.
+\end{example}
+
+\medskip
+Instead of filtering every node of a window, we can filter only the middle \textit{node vector}, and reduce the sliding window step to 1 (to apply filtering to every node in the traces), improving the filtering algorithms' in-practice time. However, we consider that this optimization does not have an impact on the window complexity, as applying the algorithm to a unique window would require filtering all of its nodes. %This does not weaken the algorithm but, as we will show, has lower time complexity.
+
+\begin{algorithm}
+    \caption{Sliding window filtered version of an attack $\A$ (F$\A$)}
+    \label{alg:FiltWindow}
+    %\small
+    \begin{algorithmic}[1]
+    \Require
+    \Statex \bull An attack $\A$ requiring $\mathcal{T}$ traces over $\numnodes$ nodes 
+    \Statex \bull $F>\mathcal{T}$ allowing to filter at least $\mathcal{T}$ traces (\cf \autoref{theo:filtTracesComplex})
+    %\Statex \bull A window $W$ containing $\W$ \textit{node vectors} $\in\F_2^{F}$ 
+    \Statex \bull An odd window size $\W$, and $\texttt{halfW}=\frac{\W-1}{2}$
+    \Statex \bull The list $\K$ containing the \textit{selection vectors} $s_i\in\F_2^{F}$ (\cf \autoref{subsec:SelectionFunction})
+    \Ensure The selection vectors corresponding to candidate key guesses, if any
+    \For{$n \in [\texttt{halfW},\cdots,\numnodes-\texttt{halfW}]$}
+        \State window $\gets$ the list of the $(n-\texttt{halfW})^{th}$ to the $(n+\texttt{halfW})^{th}$ node vectors
+        \State $\texttt{Idx}\gets$ the indexes where the $n^{th}$ node vector is equal to zero
+        \If{$\texttt{len}(\mathtt{Idx})\geq \mathcal{T}$}
+            \State $\widetilde{W}\gets$ all rows of the $\mathcal{T}\times\W$ window with indexes in $\texttt{Idx}$
+            \State $\widetilde{\Sl}\gets$ the list of selection vectors restricted to coordinates with indexes in $\texttt{Idx}$
+            \State Perform the attack $\A$ on $\widetilde{W}$ and $\widetilde{\Sl}$
+        \EndIf
+    \EndFor
+    \end{algorithmic}
+\end{algorithm}
+
+\iffalse
+\begin{algorithm}
+    \caption{Filtering a node vector}
+    \label{alg:FiltWindow}
+    \begin{algorithmic}[1]
+    \Require The $A\times\W$ window, the selection vectors list $\Sl$ of length $\K$, a column index $I\in\{0\cdots|\K|\}$, and $t$ (\cf \autoref{def:t})
+    \Ensure The filtered window $\widetilde{W}$ and selection vectors $\widetilde{\Sl}$ if we could filter enough rows, else $\varnothing$
+    \State $\overrightarrow{N}\gets$ the $I^{th}$ \textit{node vector} of W
+    \State $\texttt{Idx}\gets $ empty list
+    \For{$i\in\{0\cdots A\}$}
+        \If{$\overrightarrow{N}[i]=0$}
+            \State $\texttt{Idx}\gets \texttt{Idx}||t$
+            \If{$\texttt{Idx}$ has length $t$}
+                \State Stop filtering
+            \EndIf
+        \EndIf
+    \EndFor
+    \If{$\texttt{len}(\texttt{Idx})<t$}
+        \State \Return{$\varnothing$}
+    \EndIf
+    \State $\widetilde{W}\gets$ all rows of the $A\times\W$ window that has their indexes in $\texttt{Idx}$
+    \State $\widetilde{\Sl}\gets$ the selection vectors list where we keep only their indexes in $\texttt{Idx}$
+    \State \Return{$\widetilde{W}$, $\widetilde{\Sl}$}
+    \end{algorithmic}
+\end{algorithm}
+\fi
+
+\begin{theorem}
+    \label{theo:filtComplex}
+    %The filtered version of an attack does not change its time complexity per sliding window with slide 1.
+    Given a trace-based attack on a window of size $\W$ that has a time complexity in $\bigO(\C_\W)$, performing the filtered version of this attack has a time complexity $O(\W\C_{\W})$.
+\end{theorem}
+\begin{proof}
+Considering the worst-case scenario where one has to attack a single window, we cannot apply the optimization previously described. Therefore, we have to filter every $\W$ node of the window, which has a negligible cost, and apply the attack $\W$ time, for a total time complexity equal to $O(\W\C_{\W})$.
+%The filtering process takes linear time in the window size, and any attack must take at least linear time to read the window.
+\end{proof}
+
+
+%\begin{proof}
+%    Filtering a \textit{node vector} has a negligible cost compared to the attack that follows. However, we are performing the attack $\A$ on a double-sized window. Since its time complexity for a window size $\W$ is $O(\C_\W)$, therefore, the time complexity of its filtered version is the time complexity on a doubled size: $O(\C_{2\W})$.
+%\end{proof}
+
+\paragraph{Trace complexity} To perform the filtered version of an attack $\A$ that requires $\mathcal{T}$ traces, we need to determine the total number of traces $F\geq \mathcal{T}$ that will allow us to perform both the filtering and the attack. $F$ also corresponds to the size of a node vector, and we want it to have at least $\mathcal{T}$ zeroes. If we suppose that the node vectors are uniformly distributed, then each of their elements is equal to zero with probability one-half, and the number of their zeroes follows a Binomial distribution. Therefore, if we denote the value of the number of its zeroes by the variable $X$, we have:
+\[P(X\geq \mathcal{T})=\frac{1}{2^F}\sum_{i=\mathcal{T}}^{F}\binom{F}{i}\]
+
+\iffalse %Used only once
+\begin{definition}
+    \label{def:pf}
+    We denote this probability of achieving to filter $T$ elements out of a \textit{node vector}$\in\F_2^F$ by $p_f$.
+\end{definition}
+\fi
+
+\begin{theorem}
+    \label{theo:filtTracesComplex}
+    Given an attack that has a trace complexity in ${O(\C_\W)}$, its filtered version has the same asymptotic complexity $O(2\C_\W)=O(\C_\W)$.
+\end{theorem}
+
+\begin{proof}
+    For an attack $\A$ requiring $\mathcal{T}$ traces, supposing that the \textit{node vectors} takes their values in $\F_2$ uniformly at random, filtering would require to have on average a total number of traces for filtering $F=2\mathcal{T}$. With the Law of Large Numbers, the filtered version of an attack $\A$ of trace complexity $O(\C_\W)$ has a total trace complexity $O(2\C_\W)=O(\C_\W)$.
+    \iffalse
+    %Full proof
+    To perform the filtered version of an attack that requires $\C_\W$ traces, we need to have a greater amount of traces $A>\C_\W$ allowing us to ensure having $\C_\W$ traces after the filtering step with any chosen probability $p_f$.
+
+    Supposing that the \textit{node vectors} are uniformly distributed, then by choosing $A=2\C_\W$ we have $p_f=\frac{1}{2}$. Thus, by repeatedly filtering $2(\W+t)$ new vectors, each iteration has $\frac{1}{2}$ chance to give us enough filtered vectors on its own. By performing $k$ repetitions, we have $A=2k(\W+t)$ and $p_f\geq 1-\frac{1}{2^k}$.
+    
+    Since $p_f\geq 1-\frac{1}{2^k}$, we have $k\leq \log_2\left(\frac{1}{1-p_f}\right)$. For a chosen $p_f$ we have for upper bound $A\leq2\log_2\left(\frac{1}{1-p_f}\right)(\W+t)$. Therefore, since $t$ and $p_f$ are chosen constants and since $A\geq\W+t$ we conclude that FLDA has for trace complexity $O(\W)$:
+    \[O(\W)=O(\W+t)\leq O(A)\leq O(2\log_2\left(\frac{1}{1-p_f}\right)(\W+t))=O(\W)\]
+    \fi
+\end{proof}
+\paragraph{Data dependency version of Filtered attacks} \autoref{alg:FiltWindow} shows how to perform the filtered version of an attack $\A$ with a sliding window algorithm. However, \cite{TCHES:GouRivWan20,TCHES:TGCX23} presented another method to skim through all the \textit{nodes} of an implementation. Even though this method called \textit{data dependency analysis} is out of the scope of this paper, the filtering method is compatible with it.
+
+Indeed, the data dependency gives different windows to perform the attack $\A$ on. To achieve its filtered version, instead of filtering only one \textit{node vector} of a window, we can iteratively filter each of the \textit{node vectors} of a given window and perform the attack $\A$.
+
+\paragraph{Filtering by one} A simple countermeasure to filtering by zero is to change the gadgets to flip the filtering-sensitive bit variables. To thwart this potential countermeasure, an attacker can perform his attack first filtering by zero and then by one. This has no impact on the asymptotic time complexity as it only adds a factor $2$ to it.
+
+\subsection{Filtering Linear Decoding Analysis against SEL masking scheme}
+\label{subsec:FLDA}\index{Filtering Linear Decoding Analysis (FLDA)}
+As presented in \autoref{subsec:SEL}, the SEL masking scheme has a \textit{decoding function} (\cf \autoref{def:EncodingDecodingFunction}) $\mathcal{D}(x_1,\cdots,x_{\ell+d})=x_1\oplus\cdots\oplus x_\ell~\oplus~x_{\ell+1}\cdots x_{\ell+d}$. Using a sliding window or a data dependency approach, let us consider that we managed to catch all the \textit{node vectors} corresponding to the $\ell+d$ shares inside of a single window.
+
+Now, if we apply the filtering methodology before an LDA attack as shown in \autoref{ex:filtering}, we will at some point filter one of the $d$ nodes corresponding to one of the shares of the non-linear monomial $x_{\ell+1}\cdots x_{\ell+d}$. Following \autoref{alg:FiltWindow}, we will select all the trace indexes where this \textit{node vector} equals zero. For these traces, we then nullified the non-linear monomial, since we have:
+$$\mathcal{D}(x_1,\cdots,x_{\ell+d})=x_1\oplus\cdots\oplus x_\ell~\oplus~x_{\ell+1}\cdots0\cdots x_{\ell+d}=x_1\oplus\cdots\oplus x_\ell$$
+For these traces only, the \textit{decoding polynomial} of SEL becomes linear and therefore weak to the LDA attack. Applying this attack to this subset of traces recovers information on the key.
+
+\paragraph{Complexity} As discussed in \autoref{subsec:filtering}, filtering increase the time complexity by a factor $\W$. Therefore, FLDA reaches a time complexity equal to $O(\W^{\omega+1}+|K|\W^2)$(\cf \autoref{subsec:LDAoptimization}),
+%As discussed in \autoref{subsec:filtering}, since our optimized LDA attack has for time complexity $O(\W^{\omega}+|K|\W)$ (\cf \autoref{subsec:LDA}), its filtered version FLDA has for time complexity $O((2\W)^{\omega}+2|K|\W)=O(\W^{\omega}+|K|\W)$,
+with $\omega$ the linear exponent (\cf \autoref{subsec:MathematicalBackground}). Since LDA has a trace complexity $O(\W+\epsilon)=O(\W)$, FLDA has a trace complexity in $O(2\W)=O(\W)$.
+
+\iffalse
+As discussed in \autoref{subsec:filtering} to perform filtering, we can either filter all the nodes of a window or filter only one while doubling the window size and going through one element at a time.
+
+For the former, since filtering a column has a negligible cost compared to applying the LDA attack and since we apply the LDA attack $\W$ times, using \autoref{theo:filtComplex}, we conclude that FLDA has a time complexity in $O(\W^{\omega+1}+|K|\W^2)$ using our optimized LDA (\cf \autoref{subsec:LDAoptimization}).
+
+For the latter, we are performing once the LDA attack but on a double-sized window, which has a complexity in $O(2^\omega\W^\omega+2|K|\W)=O(\W^\omega+|K|\W)$. However, even if we are sliding the window by one node at a time, we will show in \NeedAutoRef{Section X} that this way of filtering LDA is still faster.
+\fi
+
+\paragraph{Time complexity comparison of FLDA} HDDA and HODCA time complexities depend on the parameters $d$ and $\ell$ of SEL$_{\ell,d}$ (\cf \autoref{def:SEL}), whereas FLDA complexity is independent of it.
+
+Moreover, even in the best situation for HDDA, when $d=2$, its complexity reaches $O(\W^{2\omega}+|K|\W^2)$ whereas FLDA remains at $O(\W^{\omega+1}+|K|\W^2)$ for any $\ell$ and $d$, following \autoref{theo:filtComplex}. We will show in the next paragraph that FLDA is also outperforming HDDA against the SEL masking scheme for any degree $d$ and window size in practice.
+
+In \cite{COSADE:BRVW19}, the authors estimated the time complexity of HODCA to be equal to $O(|\K|C_{\mathcal{N},\tau}\binom{\W}{\leq\Ord})=O(|\K|C_{\mathcal{N},\tau}\W^\Ord)$ (\cf \autoref{prop:binom}), with $C_{\mathcal{N},\tau}$ the number of traces required to succeed differentiating the correlation between the correct \textit{selection vector} and the shares of the \textit{decoding function} from the correlations between the other \textit{node vectors} and $\textit{selection vectors}$ (\cf \autoref{subsec:HODCA}). $C_{\mathcal{N},\tau}$ grows extremely fast with the window size and the degree, which slows down the attack drastically (\cf \cite{COSADE:BRVW19}, Table 1, with $\lambda=\W$ and $d=\Ord$). Even if $C_{\mathcal{N},\tau}$ was equal to one, the time complexity of HODCA would remain exponential with its order $\Ord$ that should match the number of linear shares $\ell$ of SEL, while FLDA remains independent of these parameters.
+
+\paragraph{Practical results and comparison of binary operations}
+The following computations were conducted on an AMD EPYC 3.2 GHz CPU with 1 TiB of RAM running Ubuntu 20.04 with SageMath 10.2 using Python 3.11.7. However, these experiments can be reproduced on a common laptop.
+
+We ran FLDA\footnote{\url{https://github.com/cryptolu/whitebox-filtering}} over the first 20\% of the traces of SEL\footnote{\label{note1}\url{https://github.com/UzL-ITS/white-box-masking}}, BU\footnote{\label{note2}\url{https://github.com/hellman/ches2022wbc}} and ISW\footnoteref{note2} masking schemes applied over a ten-round AES (respectively \cite{TCHES:SekEisLis21}, \cite{AC:BirUdo18} and \cite{C:IshSahWag03}), since the key parts are located in the beginning of the traces. Given a window size $\W$, we ran FLDA over $2(\W+\epsilon)+50$ traces, for $\epsilon=30$ (\cf\autoref{subsec:LDA}), which allowed us to filter out enough traces to perform LDA with very high probability.
+
+\autoref{tab:FLDA} shows that FLDA can break all SEL implementations, and by extension, ISW and BU masking schemes, with a time remaining low even for large window sizes. Compared to its counterpart HDDA, observing its time measurements from \cite{TCHES:ChaUdo23} (on comparable software and hardware), to break the quadratic SEL$_{5,2}$ with window size $\W=50$, HDDA of degree 2 would take $6.5$s per window with their implementation, compared to an average of $\frac{7659\text{s}}{240\text{k nodes}}=33.13$ms per window for FLDA. To break the cubic SEL$_{5,3}$, since FLDA is independent of SEL's degree, the time per window will not change, while HDDA needs to be of degree 3, which has a time per window already exceeding 2 minutes for window size $\W=34$.
+
+%f=2*(W+t)+50
+\begin{table}[htbp]
+    \caption{Time and number of bytes of the key recovered (\checkmark\;if the key is fully recovered) with FLDA over different countermeasures applied to the first 20\% of the traces of ten-round AES implementations, with $2(\W+30)+50$ traces, using a sliding window approach and sliding by one node at a time.}
+    \label{tab:FLDA}
+    \centering
+    \begin{tabular}{lccccccccc}
+        && \multicolumn{2}{c}{$\W=50$} & \multicolumn{2}{c}{$\W=100$} & \multicolumn{2}{c}{$\W=200$} & \multicolumn{2}{c}{$\W=400$} \\
+        Target & $20\%\numnodes$ & time & Key & time & Key & time & Key & time & Key \\
+        \cmidrule(lr){1-2} \cmidrule(lr){3-4} \cmidrule(lr){5-6} \cmidrule(lr){7-8} \cmidrule(lr){9-10}
+        ISW$_3$                  & 39k  & 20min & 5B      & 25min & 14B     & 32min &\checkmark&49min &\checkmark\\
+        BU                       & 168k & 1h29  &\checkmark& 1h45 &\checkmark& 2h16 &\checkmark& 3h32 &\checkmark\\
+        SEL$_{5,2}$              & 240k & 2h08  &\checkmark& 2h29 &\checkmark& 3h18 &\checkmark& 5h06 &\checkmark\\
+        SEL$_{5,3}$              & 232k & 2h03  &\checkmark& 2h25 &\checkmark& 3h11 &\checkmark& 4h57 &\checkmark
+        %ISW$_3^\texttt{RNR}$     & 39k  & 8min  & 4B  & 10min & 13B & 13min & \checkmark  & 20min & \checkmark\\
+        %BU$^\texttt{RNR}$        & 168k & 40min & 11B & 48min & 11B  & 1h04   & 11B  & 1h40 & 12B\\
+        %SEL$_{5,2}^\texttt{RNR}$ & 240k & 1h08  &\checkmark& 1h24 &\checkmark& ??h   &\checkmark& ??h &\checkmark\\
+        %SEL$_{5,3}^\texttt{RNR}$ & 232k & 1h08  &\checkmark& 1h24 &\checkmark& 1h43  &\checkmark& ??h &\checkmark
+    \end{tabular}
+\end{table}
+
+We can observe that SEL with a decoding polynomial of degree 3 (SEL$_{5,3}$ in \autoref{tab:FLDA}, with 1161k nodes in total) has fewer nodes than its degree 2 version (SEL$_{5,2}$ with 1204k nodes in total), which is unexpected, considering that the gadget of the former is more complex than the latter\cite{TCHES:SekEisLis21}. We investigated the official SEL implementation\footnoteref{note1} that we used to generate our traces and found that the \textsc{Refresh} gadget is never recorded in the traces, and the \textsc{And} gadget is only partially recorded for degree 3. Since the \textsc{Refresh} gadget is called within the other gadgets, the traces should be drastically heavier. This would make our attack slower, especially for degree 3, since it would have to go through more nodes, while not impacting the time cost per window.
+
+\paragraph{Trace complexity comparison of FLDA} Given \autoref{theo:filtTracesComplex}, FLDA has the same trace complexity as LDA in $O(\W+\epsilon)=O(\W)$ (\cf \autoref{subsec:LDA}), independently of the parameters of SEL $\ell$ and $d$. Whereas HDDA of degree $d$ has a trace complexity in $O\left(\binom{\W}{\leq d}+\epsilon\right)=O(\W^d)$ (\cf \autoref{prop:binom}). In \cite{COSADE:BRVW19}, Table 1, with $\lambda=\W$ and $d=\Ord$, the authors showed that HODCA of order $\Ord$ requires drastically more traces than FLDA (\cf \autoref{tab:tracesFLDA}). 
+
+\if\Cut1
+In practice, if we have $T=\W+t=50$ and we apply \textit{FLDA} with $F=120$ total traces, we have a probability to filter enough traces to perform the attack equal to $\frac{1}{2^{120}}\sum_{i=50}^{120}\binom{120}{i}\approx0.97$ (\cf \autoref{subsec:filtering}). Using the previous formula, we show in \autoref{tab:tracesFLDA} the evolution of the required number of traces for FLDA for a probability of filtering enough traces equal to $0.99$.
+\fi
+
+\begin{table}[htbp]
+    \caption{Number of traces $F$ for FLDA with LDA on $\W+t$ traces for a probability of filtering enough traces equal to $0.99$, using the trace formula from \autoref{subsec:filtering}.}
+    \label{tab:tracesFLDA}
+    \centering
+    \begin{tabular}{c|cccccccc}
+        $\W+t$           & 10     & 20     & 40     & 80     & 160    & 320    & 640    & 1280  \\
+        % \cmidrule(lr){1-1} \cmidrule(lr){2-2} \cmidrule(lr){3-3} \cmidrule(lr){4-4} \cmidrule(lr){5-5} \cmidrule(lr){6-6} \cmidrule(lr){7-7} \cmidrule(lr){8-8} \cmidrule(lr){9-9}
+        %\hline
+        $F$              & 33     & 57     & 103    & 192    & 364    & 701    & 1365   & 2680  \\
+        $\frac{F}{\W+t}$ & 3.3    & 2.85   & 2.575  & 2.4    & 2.2750 & 2.1906 & 2.1328 & 2.0938\\
+    \end{tabular}
+\end{table}
+%\vspace{-1em}
+
+\if\Cut1
+In \autoref{tab:tracesFLDA}, we can observe the ratio $\frac{F}{\W+\epsilon}$ of the number of traces required to ensure the chosen probability 
+%$p_f$
+of achieving to filter $\W+t$ elements out of a node vector $\in\F_2^F$
+converging towards $2$, confirming our demonstration based on the law of large numbers in \autoref{subsec:filtering}. In practice, some nodes do not follow a uniform distribution for their number of zero, so using more traces should potentially result in a more powerful attack. However, in the SEL scheme, the target shares of the degree-$d$ monomial are assumed to be balanced, and thus using more traces is not necessary when attacking specifically the SEL scheme. %Therefore, since the time complexity of FLDA is independent of the total number of traces $A$, one can use all the traces at his disposal if the RAM is not a problem.
+\fi
+
+\paragraph{Other Filtered attacks} The filtering methodology can be applied to any trace-based attacks (FDCA, FHODCA, FHDDA, and FWBLPN). We will discuss them and also their Higher-Order filtered versions against combined countermeasures in \autoref{sec:HOfiltering}.
+
+%\paragraph{Trace complexity comparison.} HDDA of degree $d$ (\cf \autoref{subsec:SEL}) increases its window to $\binom{\W}{\leq d}$ before applying LDA. Since LDA has a trace complexity equal to $\W+t$, with $t$ the number of supplementary traces to avoid false positives, HDDA has a trace complexity in $O(\binom{\W}{\leq d}+t)=O(\W^d)$ (\cf \autoref{prop:binom}). Therefore, the trace complexity of HDDA is exponential while FLDA's is constant in the degree $d$ of SEL.

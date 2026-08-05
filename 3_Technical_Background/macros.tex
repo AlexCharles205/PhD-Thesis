@@ -1,0 +1,210 @@
+\newcommand\bigO{O}
+
+\newcommand*\concat{\mathbin{\|}}
+\renewcommand\F{\mathbb{F}}
+\newcommand\Z{\mathbb{Z}}
+\newcommand\Fun{\mathcal{F}}
+\renewcommand\N{\mathbb{N}}
+\newcommand\numnodes{N}
+\renewcommand\W{\mathcal{W}}
+\renewcommand\K{\mathcal{K}}
+\newcommand\E{\mathcal{E}}
+\newcommand\D{\mathcal{D}}
+\renewcommand\A{\mathcal{A}}
+\newcommand\Sl{\mathcal{S}}
+\newcommand\Ord{\mathcal{O}}
+\newcommand\Piv{\mathcal{P}}
+\renewcommand\C{\mathcal{C}}
+\newcommand*{\horzbar}{\rule[.5ex]{2.5ex}{0.5pt}}
+\newcommand\cf{\textit{c.f. }}
+\newcommand\eg{\textit{e.g. }}
+\newcommand\al{\textit{et al. }}
+\newcommand\AS[2][$\tau$]{#1-error-#2-AS}
+\newcommand{\bull}{{\footnotesize$\bullet$}\xspace}
+\newcommand{\suchthat}{\;\ifnum\currentgrouptype=16 \middle\fi|\;}
+\newcommand{\inverse}{^{\text{-}1}}
+
+
+\newcommand\miniparagraph[1]{\textbf{#1}~~}
+\renewcommand\paragraph[1]{\medskip\textbf{#1}~~}
+
+\newcommand{\NeedAutoRef}[1]{\if\Draft1{\color{purple}#1}\fi}
+\newcommand{\NeedRef}[1]{\if\Draft1{\color{purple}#1}\fi}
+
+\newcommand\lin{\mathrm{lin}}
+
+\renewcommand{\pround}[1]{\left({#1}\right)}
+\renewcommand{\psquare}[1]{\left[{#1}\right]}
+
+\newcommand{\Enc}{\mathrm{Encode}}
+\newcommand{\Dec}{\mathrm{Decode}}
+
+\newcommand{\Shuf}{\mathrm{Shuffle}}
+\newcommand{\Flags}{\mathrm{Flags}}
+\newcommand{\Unshuf}{\mathrm{Shuffle}^{-1}}
+\newcommand\fuckoff{\bot}
+
+\makeatletter
+\newcommand\footnoteref[1]{\protected@xdef\@thefnmark{\ref{#1}}\@footnotemark}
+\makeatother
+
+\algdef{SE}[DOWHILE]{Do}{doWhile}{\algorithmicdo}[1]{\algorithmicwhile\ #1}
+
+\newcommand\Rand{\mathcal{R_{\text{rand.}}}}
+\newcommand\Redun{\mathcal{R_{\text{red.}}}}
+\newcommand{\getsr}{\xleftarrow{\$}}
+
+\newcommand\scheme{S}
+\newcommand\schemess{S5_{\ell,s}}
+\newcommand\schemedi{S^{DS\circ ISW}_{\ell,s}}
+\newcommand\schemed{S^{DS}_{s}}
+\newcommand\schemeid{S^{ISW\circ DS}_{\ell,s}}
+\newcommand\Encode{\scheme.\mathsf{enc}}
+\newcommand\Compute{\scheme.\mathsf{comp}}
+\newcommand\Decode{\scheme.\mathsf{dec}}
+
+\newcommand\encode{\mathsf{enc}}
+\newcommand\compute{\mathsf{comp}}
+\newcommand\decode{\mathsf{dec}}
+
+%\newcommand\F{\mathbb{F}}
+\renewcommand\field[1]{\mathbb{F}_2^{#1}}
+\renewcommand\ffield[2]{(\mathbb{F}_2^{#1})^{#2}}
+\renewcommand\fielde[1]{\mathbb{F}_{2^{#1}}}
+
+\renewcommand\pset[1]{\left\{ {#1} \right\}}
+\renewcommand\psize[1]{\left| {#1} \right|}
+\renewcommand\pabs[1]{\left| {#1} \right|}
+\renewcommand\pround[1]{\left( {#1} \right)}
+
+\newcommand{\isempty}[1]{%
+  \ifthenelse{\equal{#1}{}}{true}{false}%
+}
+\renewcommand\ifPar[1]{%
+\ifthenelse{\isempty{#1}}{}{\pround{#1}}%
+}
+\newcommand\ifParElse[2]{
+	\ifthenelse{\isempty{#1}}{#2}{(#1)}
+}
+
+\newcommand\rnd{\$}
+\newcommand\err{\tau}
+\newcommand\errAS[2]{$#1$-error-$#2$-AS}
+\newcommand\errf[1]{\mathsf{err}\ifPar{#1}}
+
+\newcommand\lx{n}
+\newcommand\lxx{n'}
+\newcommand\ly{m}
+\newcommand\lyy{m'}
+
+\renewcommand\Enc{E}
+\newcommand\RC{R_C}
+\newcommand\RE{R_E}
+\newcommand\rC{r_c}
+\newcommand\rE{r_e}
+\renewcommand\RC{\pabs{\rC}}
+\renewcommand\RE{\pabs{\rE}}
+
+\newcommand\FUNCS{\mathcal{F}}
+\newcommand\FUNCSD[1]{\mathcal{F}^{(#1)}}
+\newcommand\NFUNCS{\mathcal{N}}
+\newcommand\NFUNCSD[1]{\mathcal{N}^{(#1)}}
+\newcommand\TFUNCS{\tilde{\mathcal{F}}}
+\newcommand\TFUNCSD[1]{\tilde{\mathcal{F}}^{(#1)}}
+\newcommand\UFUNCS{\mathcal{U}}
+\newcommand\UFUNCSD[1]{\mathcal{U}^{(#1)}}
+\newcommand\VFUNCS{\mathcal{V}}
+\newcommand\VFUNCSD[1]{\mathcal{V}^{(#1)}}
+\newcommand\PFUNCS{\mathcal{P}}
+\newcommand\PFUNCSD[1]{\mathcal{P}^{(#1)}}
+\newcommand\ZFUNCS{\mathcal{Z}}
+\newcommand\ZFUNCSD[1]{\mathcal{Z}^{(#1)}}
+
+\renewcommand\fzero{\mathbf{0}}
+\renewcommand\fone{\mathbf{1}}
+
+\renewcommand\sumbinom[2]{\binom{#1}{\le#2}}
+
+\newcommand\isconst{\in\pset{\fzero,\fone}}
+\newcommand\isnotconst{\notin\pset{\fzero,\fone}}
+\newcommand\notconst{\setminus\pset{\fzero,\fone}}
+
+%\newcommand\xor{\textsc{xor}}
+%\newcommand\and{\textsc{and}}
+%\newcommand\not{\textsc{not}}
+
+\renewcommand\scheme{S}
+\renewcommand\schemess{S5_{\ell,s}}
+\renewcommand\schemedi{S^{DS\circ ISW}_{\ell,s}}
+\renewcommand\schemed{S^{DS}_{s}}
+\renewcommand\schemeid{S^{ISW\circ DS}_{\ell,s}}
+\renewcommand\Encode{\scheme.\mathsf{enc}}
+\renewcommand\Compute{\scheme.\mathsf{comp}}
+\renewcommand\Decode{\scheme.\mathsf{dec}}
+
+\renewcommand\encode{\mathsf{enc}}
+\renewcommand\compute{\mathsf{comp}}
+\renewcommand\decode{\mathsf{dec}}
+
+%\newcommand\F{\mathbb{F}}
+\renewcommand\field[1]{\mathbb{F}_2^{#1}}
+\renewcommand\ffield[2]{(\mathbb{F}_2^{#1})^{#2}}
+\renewcommand\fielde[1]{\mathbb{F}_{2^{#1}}}
+
+\renewcommand\pset[1]{\left\{ {#1} \right\}}
+\renewcommand\psize[1]{\left| {#1} \right|}
+\renewcommand\pabs[1]{\left| {#1} \right|}
+\renewcommand\pround[1]{\left( {#1} \right)}
+
+\renewcommand{\isempty}[1]{%
+  \ifthenelse{\equal{#1}{}}{true}{false}%
+}
+\renewcommand\ifPar[1]{%
+\ifthenelse{\isempty{#1}}{}{\pround{#1}}%
+}
+\renewcommand\ifParElse[2]{
+	\ifthenelse{\isempty{#1}}{#2}{(#1)}
+}
+
+\renewcommand\rnd{\$}
+\renewcommand\err{\tau}
+\renewcommand\errAS[2]{$#1$-error-$#2$-AS}
+\renewcommand\errf[1]{\mathsf{err}\ifPar{#1}}
+
+\renewcommand\lx{n}
+\renewcommand\lxx{n'}
+\renewcommand\ly{m}
+\renewcommand\lyy{m'}
+
+\renewcommand\Enc{E}
+\renewcommand\RC{R_C}
+\renewcommand\RE{R_E}
+\renewcommand\rC{r_c}
+\renewcommand\rE{r_e}
+\renewcommand\RC{\pabs{\rC}}
+\renewcommand\RE{\pabs{\rE}}
+
+\renewcommand\FUNCS{\mathcal{F}}
+\renewcommand\FUNCSD[1]{\mathcal{F}^{(#1)}}
+\renewcommand\NFUNCS{\mathcal{N}}
+\renewcommand\NFUNCSD[1]{\mathcal{N}^{(#1)}}
+\renewcommand\TFUNCS{\tilde{\mathcal{F}}}
+\renewcommand\TFUNCSD[1]{\tilde{\mathcal{F}}^{(#1)}}
+\renewcommand\UFUNCS{\mathcal{U}}
+\renewcommand\UFUNCSD[1]{\mathcal{U}^{(#1)}}
+\renewcommand\VFUNCS{\mathcal{V}}
+\renewcommand\VFUNCSD[1]{\mathcal{V}^{(#1)}}
+\renewcommand\PFUNCS{\mathcal{P}}
+\renewcommand\PFUNCSD[1]{\mathcal{P}^{(#1)}}
+\renewcommand\ZFUNCS{\mathcal{Z}}
+\renewcommand\ZFUNCSD[1]{\mathcal{Z}^{(#1)}}
+
+\renewcommand\fzero{\mathbf{0}}
+\renewcommand\fone{\mathbf{1}}
+
+\renewcommand\sumbinom[2]{\binom{#1}{\le#2}}
+
+\renewcommand\isconst{\in\pset{\fzero,\fone}}
+\renewcommand\isnotconst{\notin\pset{\fzero,\fone}}
+\renewcommand\notconst{\setminus\pset{\fzero,\fone}}
+\newcommand\Refreshed[1]{\tilde{#1}}

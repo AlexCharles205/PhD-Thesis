@@ -1,0 +1,32 @@
+\label{chap:WBLPN}
+
+\subimport{}{macros.tex}
+
+In this chapter, I will present the work we published at CHES 2023 \cite{TCHES:ChaUdo23}. At the time, the best option known to prevent local attacks was the SEL$_{\ell,d}$ masking scheme \cite{TCHES:SekEisLis21}. Indeed, as depicted in \autoref{tab:WBLPNrecap}, the best-known attacks are exponential-time, depending on the parameters $\ell$ and $d$ of the SEL$_{\ell,d}$ masking scheme. In this work, we present another exponential-time attack that has a complexity that reduces with the degree $d$ of SEL$_{\ell,d}$.
+
+Indeed, we will demonstrate that attacking the SEL masking scheme can be interpreted as solving a Learning Parity with Noise (LPN) problem, which is why we refer to it as the White-Box Learning Parity with Noise algorithm (WBLPN). This NP-hard problem \cite{AC:HopBlu01} is instantiated with a noise $\tau$, and the lower $\tau$ is, the faster it is possible to solve it. In particular, we will show that the greater the degree $d$ of SEL$_{\ell,d}$ is chosen, the lower the noise $\tau$ is, and the faster our algorithm can break the scheme. This work showed the importance of considering the noise as a metric for countermeasure, and that SEL$_{\ell,d}$ can't be instantiated with $d$ being too high, making it weak to the HDDA$_d$ attack.
+ 
+\begin{table}[htbp]
+    \centering
+    \begin{tabular}{lllc}
+        Attack & Reference & Time, $O(\cdot)$ & Traces, $O(\cdot)$ \\
+        \midrule       
+        HODCA    & \cite{COSADE:BRVW19}      & $|\K|T_{\ell}\W^{\ell}$            & $T_{\ell}$ \\
+        HDDA     & \cite{JCEng:GPRW20}       & $|\K|\W^{d\omega}$                 & $\W^d$\\
+        WBLPN    & This \autoref{chap:WBLPN} & $|\K| \W^{\omega-1} c_d' c_d^{\W}$ & $\W c_d'$\\
+    \end{tabular}
+    \caption{Summary of time and trace complexity of local white-box attacks against the SEL$_{\ell,d}$ masking scheme at the time, with $\ell$ and $d$ denoting the numbers of linear and nonlinear shares respectively; $\W$ is the subset size; $\omega\approx2.8$ is the matrix multiplication exponent; ; $|\K|$ is the number of selection functions ($\ge4096$ for the AES); $c_d=(1-2^{-d})^{-1}$, $c'_d=\frac{-\ln{(1-2^{-d})}}{(1/2-2^{-d})^2}.$
+    }
+    \label{tab:WBLPNrecap}
+\end{table}
+
+\pagebreak
+\myminitoc
+
+\subimport{}{0Introduction.tex}
+\subimport{}{1WBasWBLPN.tex}
+\subimport{}{2PooledGaussWB.tex}
+\subimport{}{3TimeComparison.tex}
+\subimport{}{4Countermeasures.tex}
+\subimport{}{5HOWBLPN.tex}
+\subimport{}{6Conclusion.tex}

@@ -1,0 +1,72 @@
+\section{Time Comparison of HODCA and HDDA with WBLPN}
+\label{sec:TimeComparison}
+
+In this section, we compare our implementations of Pooled Gauss for white-box cryptography, HODCA, and HDDA. We first compare WBLPN with HDDA, as they both do not depend on the linear part of the masking scheme polynomial and show that WBLPN is more interesting for breaking $P_{\ell,d}$ with $d\geq3$. Thereafter, we compare WBLPN with HODCA. As the complexity of WBLPN is dependent on the non-linear part and the complexity of HODCA on the linear part, we cannot do the same comparison as for HDDA, but we show that WBLPN proposes competitive times compared to HODCA for reasonable window sizes.
+
+The time measurements of \autoref{fig:time-HDDA}, \autoref{fig:HODCA-LPNWB}, and \autoref{fig:HOWBLPN} have been recorded for $|\K|=4096$, as it is the usual number of key guesses for the AES. We set $p_{\text{nfm}}=0.999$ (\textit{c.f.} \autoref{subsec:PGWB}). Each time measurement is an average of 20 iterations. For each of these iterations, we generated a fresh window uniformly at random and then recorded the time of running a given attack, which puts WBLPN in its worst-case scenario.
+
+Indeed, as mentioned in \autoref{subsec:PGWB}, many nodes are the result of the \textsc{xor} of two other nodes that can be contained within the same window. Since WBLPN gets rid of these node vectors, it decreases the dimension of the LPN problem, and with it its overall computation time. With randomly generated traces, it is unlikely that a whole column of a trace is the linear combination of other columns. Therefore, in these tests, WBLPN will most often work with an LPN dimension equal to the window size.
+
+Furthermore, we are only using the guaranteed noise rate defined by the masking expression, while for defensive purposes, we could pessimistically use the proven lower bounds for analysis (which may or may not happen in practice, and depend on the gadgets and their configuration), and potentially get better attacks.
+
+All the computations are done on a 12th Gen Intel(R) Core i7-1265U 1.80 GHz CPU, with 32 GB of RAM on WSL 2 running Ubuntu 22.04 on Windows 10. All of these three implementations\footnote{
+The source code is available at \url{https://github.com/cryptolu/whitebox-LPN}
+} are done in SageMath \cite{sagemath} and are not employing any specific optimizations.
+
+
+The implementation of HODCA might be slower in SageMath than HDDA and WBLPN, due to the optimized linear algebra computations of SageMath. However, this does not change their complexities, and therefore the tendency of having WBLPN faster than HODCA and HDDA for $P_{\ell,d}$ with $d$ being chosen big enough.
+
+\subsection{Comparison of WBLPN and HDDA}
+
+The cost of WBLPN and HDDA algorithms does not depend on the linear part of a masking scheme polynomial, facilitating their comparison. Indeed, HDDA depends on the degree of the masking scheme polynomial, while WBLPN depends on its noise rate. Both noise rate and degree are dependent only on the non-linear part of the masking scheme polynomial.
+
+As explained in \autoref{subsec:HDDA}, the order $\Ord$ of the algorithm determines the maximum degree of the masking scheme that the algorithm can break. In particular, if we take the masking scheme polynomial $P_{\ell,d}$ (\textit{c.f} \autoref{def:maskschemepoly}), then we would need an HDDA attack of degree at least $\Ord=d$. Its time cost increases exponentially with the degree, and polynomially with the window size (for a fixed $d$). Therefore, increasing $d$ will drastically increase the cost of HDDA.
+
+On the other hand, we have seen in \autoref{subsec:complexity} that WBLPN is exponential in the window size depending on the noise rate $\tau$: the lower $\tau$ is, the more effective the algorithm is, while remaining exponential. Therefore, since $P_{\ell,d}$ has a noise rate $\tau=\frac{1}{2^d}$, the higher $d$ is, the faster WBLPN is; which is the opposite case for HDDA. Thus, we can state that there exist window sizes and a degree $d$ for a masking scheme polynomial $P_{\ell,d}$ where WBLPN would be more effective than HDDA for reasonable window sizes.
+
+For WBLPN, the number of traces is a variable dependent on parameters $\mathcal{T}_p$ and $m$. The former does not have any impact on the time, and the latter is computed as a function of $\W$ and $\tau$. For HDDA, the number of traces depends only on the degree $\Ord$ and the window size $\W$, and is given by $\binom{\W}{\leq\Ord}+30=\sum_{i=1}^\Ord\binom{\W}{i}+30$, which ensures the probability of false positives to be below $2^{-30}$. We can remark that the required number of traces for HDDA becomes problematic with the increase of its degree and window size.
+
+\begin{figure}[htbp!]
+\centering
+\includegraphics[width=\textwidth]{4_WBLPN/figures/ComparisonWBLPNandHDDA.png}
+\caption{Comparison of the average time (in seconds) of HDDA and WBLPN as a function of the window size. Each of the graphs compares HDDA of degree $d$ and WBLPN of noise rate $\tau=\frac{1}{2^d}$ required to break $P_{\ell,d}$. The average is taken over 20 measurements. The curves are added for visual purposes.}
+\label{fig:time-HDDA}
+\end{figure}
+
+
+Each of the four graphs of \autoref{fig:time-HDDA} shows the time comparison of HDDA and WBLPN for the average of 20 time measurements, for different window sizes and degrees $d$ of $P_{\ell,d}$.
+
+We can confirm the tendency of HDDA to be more time-consuming as we increase the degree, while observing the opposite for WBLPN. We can also observe that for the masking scheme polynomials $P_{\ell,2}$, HDDA is outperforming WBLPN for any window size. However, for masking scheme polynomials $P_{\ell,d}, d\geq3$ the cost of HDDA continues to increase with the degree, while the cost of WBLPN decreases and outperforms HDDA for reasonable window sizes.
+
+\autoref{fig:time-HDDA} shows that for $\tau=\frac{1}{4}$, the WBLPN algorithm is impracticable for window sizes greater than 20. Hence the masking scheme \cite{TCHES:SekEisLis21} given by the masking scheme polynomial $P_{\ell,2}, \ell\geq2$ should not be broken by our algorithm, but rather with HDDA of degree 2. However, in the case of $P_{\ell,3}$ (the main scheme of \cite{TCHES:SekEisLis21}), WBLPN significantly outperforms HDDA for the observed window sizes.
+
+Note that in the dummy shuffling model from \cite{EC:BirUdo21}, there exists no fixed function to decode the sensitive value (since the shuffling flags are not included in the model and can potentially be protected). Therefore, HDDA of any order $\Ord$ can not attack dummy shuffling, while WBLPN can. We give more details in comparison of WBLPN and HODCA in the following.
+
+\paragraph{Experimental attack on \cite{TCHES:SekEisLis21}:} For the publicly available SEL implementation\footnote{
+Available at \url{https://github.com/UzL-ITS/white-box-masking}
+} of nonlinear degree $d=3$ and with 4 linear shares with window size 30, we successfully recover the keys with WBLPN using $\tau=2^{-3}$. For such parameters, for our non-optimized implementations, HDDA of degree 3 takes 13.16s per window and $\binom{30}{\leq3}+30=4555$ traces, HODCA of order 4 takes already 12 minutes for 100 traces per window, which is not even enough to avoid false-positives. Finally, WBLPN with $\tau=\frac{1}{8}$ takes 8.4 seconds and 915 traces (WBLPN and HDDA are faster than in our general benchmarks, due to the removal of the linearly dependent node vectors to reduce the dimension). If SEL of degree 4 was available, for a single window of size 25 HDDA of degree 4 would take at most about 10 minutes (and 22 GB of RAM), whereas WBLPN of noise rate $\tau=\frac{1}{2^4}$ would take at most 1.73 seconds (and negligible memory usage).
+
+\subsection{Comparison of WBLPN and HODCA}
+
+\paragraph{Case of SEL-masking}
+
+As for HDDA attack, the time of HODCA is polynomial in the window size and exponential in its order $\Ord$.
+However, contrarily to HDDA, we cannot compare HODCA with WBLPN in their order/noise rate, as the noise rate of WBLPN depends only on the non-linear part of the masking scheme polynomial, while the order of HODCA depends only on the linear part of it. 
+
+\begin{figure}[htbp!]
+    \centering
+    \includegraphics[width=0.75\textwidth]{4_WBLPN/figures/ComparisonWBLPNandHODCA.png}
+    \caption{Comparison of the average time (in seconds) of HODCA of different degrees and WBLPN for different noise rates as a function of the window size. The average is taken over 20 measurements. The curves are added for visual purposes.}
+    \label{fig:HODCA-LPNWB}
+\end{figure}
+
+We benchmarked our implementations of WBLPN and HODCA. The results are given in \autoref{fig:HODCA-LPNWB}. 
+This comparison shows that for $\tau=\frac{1}{2^d}, d\geq3$, the WBLPN algorithm is outperforming HODCA of order three or greater for reasonable window sizes.
+
+For the HODCA attack, we performed the time comparison for a constant number of traces equal to 100. Indeed, the number of created node vectors increases with the order, increasing the probability of finding false positives. However, the noise rate of $P_{\ell,d}$ will diminish with $d$, decreasing the number of traces required to observe the correlation.
+
+\paragraph{Case of dummy shuffling}
+Consider an implementation protected by linear ISW masking with $\ell$ shares and dummy shuffling with $t$ 
+dummy slots. The HODCA needs order $\ell$ to capture all the shares inside one slot, which, when combined, would correlate to the shared sensitive value. 
+The work \cite{EC:BirUdo21} proves a lower bound on the noise rate $\tau \ge \frac{1}{4}\cdot \frac{t}{t+1}$. In particular, for $t=1$ dummy slot, we have $\tau \ge \frac{1}{8}$. Assuming the lower bound is reached, the WBLPN can attack the scheme given that all the $\ell$ linear shares are contained in a small window, for example, the window of size 40 requires 2 minutes of processing (see \autoref{fig:HODCA-LPNWB}), while HODCA would quickly become infeasible with the growth of $\ell$.
+On the other hand, when the number of dummy slots increases, the noise rate bound $\tau$ rises to $\tau \ge \frac{1}{4}$. This significantly slows down WBLPN, where only the window of size 18 can be covered in 2 minutes (using our implementation of the PooledGauss algorithm). Although an optimized low-level implementation could increase the feasible range of window sizes for the attacks, the steep exponential growth clearly shows that the range is very small. We conclude that dummy shuffling has to be used with a sufficient number of dummy slots and linear shares at the same time, to prevent both HODCA and WBLPN attacks.

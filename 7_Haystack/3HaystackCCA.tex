@@ -1,0 +1,273 @@
+\section{Haystack ciphers in CCA model}
+\label{sec:cca}
+
+%Intro
+
+%Show simply that Haystack ISWoDS is not secure in CCA
+%   1) Allows effective attack (faulting one of the shares of the main induces a fault leading to potential DCA)
+%   2) Allows ineffective attack (forgery) (faulting groups of two shares to find the shares of ISW, faults to recover the main slots)
+%Show that we cannot induce random values in the CCA model without exposing ourselves to forgery attacks
+
+%Attacks on the redundancy
+%MPFA
+%LFR
+
+%Our countermeasure
+
+While trace-based attacks are well-studied in the white-box setting, fault attacks, while being very powerful, are less considered in the literature. In this section, due to the Haystack cipher CCA model previously presented in \autoref{subsec:CountermeasureModel}, we revisit existing fault attacks and propose new ones.
+
+%1: state of the art in haystacks
+%2: MPFA
+%3: LFR
+
+\subsection{Haystack randomness removal}
+\label{subsec:Hay-randomness-removal}
+
+%Explain the problem of forgery attacks: ISW with 2 faults from ineffective part (quick)
+
+%-----------------------------------------
+In \cite{cryptoeprint:GPRW}, it was shown that pseudorandomness could be easily removed by using fault attacks. Indeed, faulting a node corresponding to the pseudo-randomness of the cipher does not impact its output (unless it is protected, which should be reflected in the definition of the Haystack cipher). With enough traces, one can identify and then remove all random nodes from the cipher, in turn significantly weakening CPA countermeasures. We will now show that a CCA attacker can similarly remove the Hay randomness and that the complexity of doing so depends on the countermeasure employed.
+
+\begin{example}
+    \label{ex:BURN, SEL, BURN !!}
+    Let us consider the SEL$_{\ell,d}$ masking scheme with $d=5$ non-linear shares and $\ell=2$ linear shares, which will replace every bit variable of the cipher by $x=x_1\oplus x_2\oplus x_3\cdot x_4\cdot x_5\cdot x_6\cdot x_7$. Now, faulting the bit variable $x_3$ may not modify the original value $x$: it will modify it only if $x_3$ was equal to $0$ before the fault, and if $x_4=x_5=x_6=x_7=1$, which happens with probability $p=1/2^5$. So, on average, $2^5$ couple of traces and faulty traces are needed to distinguish a pseudo-random bit of the cipher from a nonlinear share of SEL.
+\end{example}
+
+We therefore introduce the burning value $\beta$ of a Haystack cipher, which allows an attacker to burn the hay of a haystack to recover the needle. However, it does not guarantee the overall attack's success.
+
+\begin{definition}
+\label{def:burning-parameter}    
+In the CCA models, we denote the average number of decryption queries required to distinguish any encoding bit of a Haystack cipher $H$ (in the worst-case) from Hay randomness by $\beta$, the burning value of $H$.
+\end{definition}
+
+
+\begin{proposition}
+\label{st:burning-parameter}
+    Consider a countermeasure given by $\text{Enc}:\F_2^n\rightarrow\F_2^s$ and $\text{Dec}:\F_2^s\rightarrow\F_2^n\cup\{\fuckoff\}$. Let $H=(E_{\vec{k},r},D_{\vec{k},r})$ be the corresponding Haystack cipher. 
+%     \begin{align*}
+% &E_{\vec{k},r}:\F_2^n\rightarrow\F_2^m : \vec{p}\mapsto \text{Shuffle}_{\vec{k}}(\text{Enc}(\vec{p}),\$_1,\cdots,\$_r)\\
+%     &D_{\vec{k},r}:\F_2^m\rightarrow\F_2^n\cup\{\fuckoff\}: \vec{c}\mapsto \text{Dec}(\text{Unshuffle}_{\vec{k}}(\vec{c}))
+%     \end{align*}
+
+    For a ciphertext $\vec{c}$, let us denote by $\vec{c}^{*i}$ its copy with the $i^{\text{th}}$ bit flipped, and the function $\delta:\F_2^n\times\F_2^n\rightarrow\F_2, (\vec{a},\vec{b})\mapsto 1$ if $\vec{a}, \vec{b}, \fuckoff$ are all distinct, and $0$ otherwise. The burning value $\beta$ of the above-defined haystack cipher $H$ is upper bounded by:
+    \[
+    \beta \le \frac{2^s}{\min_{i\in\{1,\cdots,s\}}\left(\sum_{c\in\F_2^s} \delta(\text{Dec}(\vec{c}),\text{Dec}(\vec{c}^{*i}))\right)}
+    \]
+\end{proposition}
+
+
+\begin{remark}
+    If there exist shares 
+    faulting which
+    %for which faulting them
+    has no impact on the Haystack decryption, then $\sum_{\vec{c}\in\F_2^m} \delta(\text{Dec}(\vec{c}),\text{Dec}(\vec{c}^{*i}))=0$ and the formula is not defined. These shares need to be considered as Hay randomness.
+\end{remark}
+
+\begin{proof}
+    For any index $i$ representing the Hay randomness and for all ciphertexts $c\in\F^m_2$, we have $\delta(D_{\vec{k},r}(\vec{c}),D_{\vec{k},r}(\vec{c}^{*i}))=0$, as faulting them does not impact the underlying decoding process Dec. For the shares that are not the Hay randomness, we can compute $p=2^{-s}(\sum_{\vec{c}\in\F_2^s} \delta(\text{Dec}(\vec{c}),\text{Dec}(\vec{c}^{*i})))$ for a given share of index $i$, which gives us the probability of observing a difference in the plaintext by faulting this share once. The expected number of queries to observe a difference is therefore $1/p$. Now, since we are searching for the highest of these numbers amongst the shares, we can search for the minimum probability $p$ over the shares of $H$, giving us the formula.
+\end{proof}
+
+The burning parameter of ISW\cite{C:IshSahWag03} is 1, since flipping one of its shares flips the output, while the burning parameter of BU\cite{AC:BirUdo18} is $2^2=4$, since it has two non-linear shares. Similarly, the burning parameter of SEL\cite{TCHES:SekEisLis21} is $2^d$, with $d$ its degree, as explained in the previous \autoref{ex:BURN, SEL, BURN !!}. Also, the burning parameter of Dummy Shuffling\cite{EC:BirUdo21} is $d$, with $d$ the number of slots, as each slot has $1/d$ chance to be the main one. Finally, the combination of dummy shuffling and ISW has the same burning parameter as Dummy Shuffling, and the combination of ISW and SEL has the same as SEL, no matter the combination order.
+
+It is interesting to notice that some attacks can work even by removing some of the shares. For instance, HDDA \cite{JCEng:GPRW20} only needs to be performed on linear shares, so using fault attacks, we could also remove the non-linear shares of SEL by faulting over a single query to perform the attack thereafter.
+
+\medskip
+
+We will now prove that we can remove the bits of Hay randomness of a Haystack cipher even against a CCA secure scheme.
+
+\begin{proposition}
+\label{st:Hay-randomness-removal}
+    For a positive integer $s\in\Z_{>0},$ define $\text{Haystack}_{s,\vec{k}}^\text{CCA}:\F_2^n\rightarrow\F_2^s : \vec{p}\mapsto \text{Shuffle}_{\vec{k}}(\text{Encode}^{\text{CCA}}_s(\vec{p})))$, such that $\text{Haystack}_{s,\vec{k}}^\text{CCA}$ constitutes a CCA-secure scheme with no Hay randomness, with burning parameter $\beta$.
+    
+    Define $\text{Haystack}_{s,r,\vec{k}}^\text{CCA+\$}:\F_2^n\rightarrow\F_2^{s+r} : \vec{p}\mapsto \text{Shuffle}_{\vec{k}}(\text{Encode}^{\text{CCA}}_s(\vec{p}),{\$}_1,\cdots{\$}_r)$.
+    In the CCA1 model, an attacker can remove the $r$ bits of Hay randomness, and can perform forgery attacks in the CCA2 and CCA3 models in $\bigO(\beta(s+r))$ queries and time complexity.
+\end{proposition}
+
+\begin{proof}
+    First, one can observe that $\text{Haystack}_{s,\vec{k}}^\text{CCA}$ and $\text{Haystack}_{s,r,\vec{k}}^\text{CCA+\$}$ share the same burning parameter $\beta$, as adding more Hay randomness does not change the computation of $\beta$. Let $\epsilon\in\Z_{>0}$ be a parameter. Perform $T=\beta+\epsilon$ queries with random inputs, obtaining $T$ plaintext/ciphertext pairs. For each of the $\text{Haystack}_{s,r,\vec{k}}^\text{CCA+\$}$ output bits, perform a bit flip fault and generate $T$ queries for the same plaintexts, and observe if the ciphertexts are all matching. If so, the faulted bit is one of the Hay randomness, which results in a forgery attack on the CCA2 and CCA3 games, and can be ignored. After going through all the $s+r$ output bits of $\text{Haystack}_{s,r,\vec{k}}^\text{CCA+\$}$, all the $r$ Hay random bits are removed, leaving only the $s$ output bits of $\text{Haystack}_{s,\vec{k}}^\text{CCA}$.
+\end{proof}
+
+\begin{remark}
+    \autoref{st:Hay-randomness-removal-against-correcting-scheme} completes this proof by showing that corrective schemes do not prevent the removal of Hay randomness.
+\end{remark}
+
+While removing the Hay randomness of any scheme can be done in $\bigO(\beta(s+r))$, an attacker can adapt it to the countermeasure. Suppose we want to remove the Hay randomness of SEL$_{2,5}$ from \autoref{ex:BURN, SEL, BURN !!}. Instead of trying to find faults on $\beta=2^d$ traces, one can run the attack on 1 trace to remove first all the linear shares, and then run over $\beta$ traces.
+
+If $\beta$ is high, another trick would be to fault multiple nodes simultaneously over fewer than $\beta$ traces, as each faulted node has a probability $1/\beta$ to create an error individually. Then, a divide-and-conquer approach can be used to find the shares if a difference is observed in the output.
+
+%Indeed, pseudo-randomness is used to perform countermeasures, while not impacting the output of the underlying cipher. Therefore, flipping a pseudo-random value modifies the countermeasure behavior while sparing the output of the cipher. To remove the pseudo randomness, one can generate multiple pairs of faulted/unfaulted encryptions iteratively over each bit of the implementation, and observe if the ciphertexts match. If they do, the bit variable is pseudo-random and can be ignored.
+
+%Furthermore, in the CCA2 and CCA3 models, Haystack ciphers must be secure against forgery attacks, meaning that faulty ciphertexts should not lead to valid plaintext. However, a simple attack would consist of faulting each bit of the ciphertext iteratively until faulting one of the Hay $r$ random bits $\$^r$, which could lead to a forgery attack.
+
+Therefore, in the CCA model, since we can remove Hay randomness in $\bigO(\beta (s+r))$ query and time complexity, and since a countermeasure needs to resist other attacks, we will not further study the burning value of Haystack ciphers. We will consider that the Hay randomness removal has been applied and will study Haystack without the presence of Hay randomness.
+
+%we do not consider that the model's ciphertext is given among random values like in the CPA model, and CPA secure schemes that rely on this pseudo-randomness to achieve security may not be sufficient in the CCA model.
+
+\subsection{Multi-persistent fault attack against schemes with correcting properties}
+\label{subsec:MPFA}\index{Multi-Persistant Fault Attack (MPFA)}
+
+Most of the fault attacks of the side-channel literature consist of faulting a part of the state of the encrypting algorithm to recover information on the secret key. It is the case of the differential fault attack (DFA) \cite{C:BihSha97}, where the author proposed to fault bits of the DES to observe its output to uncover key information, but also on more recent families of attacks \cite{CHES:LSGFTO10,DBLP:conf/fdtc/LashermesRDFRT12,DBLP:conf/fdtc/FuhrJLT13}.
+
+For instance, to perform a DFA, an attacker needs to perform a fault at a precise moment in the ciphering process, before the last round in the case of the AES %\cite{EPRINT:Giraud03}.
+\cite{CHES:PirQui03}.
+The attacker then observes the difference between its faulty and non-faulty output, giving him an oracle as to whether or not he succeeded in performing the fault: if the fault is too early in the ciphering process, the fault will impact the difference too much; and if too late, not enough.
+
+These attacks are even easier to mount in the white-box model as the attacker has direct access to the software implementation and can choose with perfect precision where to apply a fault, and is not limited to the number of simultaneous faults. The white-box cryptanalysis tool JeanGrey\footnote{\url{https://github.com/SideChannelMarvels/JeanGrey}} performs clusters of simultaneous faults in the implementation, discarding the whole cluster
+%{why discarding? i would expect growing the cluster further}
+%{I think you can expect that if the expansion of the cluster now results in a fault, then the interesting bits  are in the intersection of the two, since the nodes are close to one another}
+%{I found the proof that they are discarding: https://blog.quarkslab.com/differential-fault-analysis-on-white-box-aes-implementations.html  section "Optimization"}
+if the output is changed not enough, or performing sub-clusters of faults recursively if the output difference is too high. This tool was alone enough to break some of the countermeasures proposed in the 2017 WhiBox contest \cite{COSADE:AlpTre20}.
+
+\medskip
+
+Following \autoref{def:randomness-redundancy}, an encoding function from $\F_2^n$ to $\F_2^s$ has $s-n$ bits of redundancy, which ensures a pool of $2^{s-n}$ different encoded values on average per input. Therefore, there exists $2^n$ undetected encoded values amongst the $2^s$ available one, so an attacker trying to find a valid one by bruteforce needs to exhaust $2^{s-n-1}$ encoded values on average.
+
+Having and preserving a high redundancy against fault attacks is very important to avoid an attacker from successfully finding another - therefore faulty - encoded value that can't be detected by the scheme, allowing effective fault attacks. Indeed, if an attacker removes completely the redundancy (makes $s$ equal to $n$), the decoding function becomes a bijection, and all the encoded values are considered correct, removing completely the detecting property of the scheme, weakening its security, and exposing it to free forgery attacks.
+
+% \paragraph{Difference based attacks:} DFA \cite{C:BihSha97}%,EPRINT:Giraud03} %for DFA on AES
+% , AFA\cite{CJW10}, IDFA\cite{DBLP:conf/fse/BihamGN05}, LFA\cite{ACNS:LGLL12}, IFA\cite{DBLP:conf/cardis/PhanY06}
+
+% \paragraph{Collision based attacks:} CFA\cite{DBLP:conf/fdtc/BlomerK06,CHES:Hemme04}, InDFA\cite{CHES:SahCho16}, SEA\cite{ICISC:YKLM01b,RSA:JQYY02} and IFA\cite{CHES:Clavier07}
+
+% \paragraph{Statistic based attacks:} NUEVA\cite{DBLP:conf/fdtc/LashermesRDFRT12}, NUFVA\cite{DBLP:conf/fdtc/FuhrJLT13}, FSA\cite{CHES:LSGFTO10}, DFIA\cite{COSADE:GhaYucSch15}
+
+%SIFA: TCHES:DEKMMP18
+
+Once a fault is detected, the countermeasure outputs $\fuckoff$, a symbol that can either represent the \textit{corrective} or the \textit{infective} approach, to prevent the fault attacker from recovering information from the faulty output. In the \textit{infective} approach, the goal is to propagate the fault everywhere to create an output seemingly random. In contrast, in the \textit{corrective} approach the goal is to revert the fault so the output appears unchanged. %The two main ways to correct a fault in the side-channel literature are the Concurrent Error Correction or the Error Correction Codes.
+We will now show in \autoref{st:mpfa-on-haystack-cs} that an attacker in the CCA model can remove the bits of redundancy if a corrective approach is used.
+%But in the white-box model, we can mount an attack to remove the redundancy of a corrective scheme using persistent faults, which is reflected in the proof of the following \autoref{st:mpfa-on-haystack-cs}.
+
+\begin{definition}[Haystack-CS$_f$]
+    \label{def:haystack-cs}
+    Let $n$, $s>n$, and $f\leq s-n$ be positive integers, and let $\Enc_{s,f}: \F_2^n \to \F_2^{s},~ \vec{p}\mapsto \vec{x}$, and $\Dec_{s,f}: \F_2^{s} \to \F_2^n\cup\{\fuckoff\},~ \vec{x}\mapsto \vec{p}$ be encoding and decoding functions of a detecting scheme, such that for any combination of $f$ faults or less represented by a vector $\vec{e}\in\F_2^s$ of Hamming Weight at most $f$, for all $\vec{p}\in\F^2_n$, we have:
+    
+    \[\Dec_{s,f}(\Enc_{s,f}(\vec{p}))=\Dec_{s,f}(\Enc_{s,f}(\vec{p})+\vec{e})=\vec{p}.\]
+
+    Define Haystack-CS$_f=(E_f,D_f)$ the corresponding Haystack cipher of this Correcting Scheme with no Hay randomness, with burning parameter $\beta$.
+\end{definition}
+
+\begin{proposition}[Multi Persistant Fault Analysis (MPFA)]
+\label{st:mpfa-on-haystack-cs}
+    In the CCA-1 model, it is possible to remove $f$ bits of redundancy of Haystack-CS$_f$ in query and time complexity $\bigO(\beta s)$.
+\end{proposition}
+
+\begin{proof}
+    Let $\epsilon\in\mathbb{Z}_{>0}$ be a parameter. Perform $T=\beta+\epsilon$ queries with random inputs, obtaining $T$ plaintext/ciphertext pairs $(\vec{p}_i,\vec{c}_i), 1\leq i\leq T$. Let $j=1$. For every ciphertext $\vec{c}_i, 1\leq i\leq T$ perform a bit-flip fault on every index lesser than or equal to $j$, name the result $\vec{c}_i'$, and verify that $D_f(\vec{c}_i')=\vec{p}_i$ for each $i$. If so, increment $j$ by one and redo the previous step; if not, stop the algorithm. We can now choose randomly the $t$ first ciphertext bits without impacting its decoded value, so we reduced the redundancy by $t$ bits. Since we sampled $T$ different random ciphertexts, the probability of finding $T$ valid ones such that their first $t'>f$ bits being flipped is negligible (exponentially small in $T$), as there exist $2^{s-f}$ different valid ciphertexts that are corrected to the same plaintext, out of $2^s$. Thus, we have $t=f$, and reduced the redundancy by $f$ bits.
+\end{proof}
+
+\begin{remark}
+    In practice, an attacker can perform persistent faults throughout the implementation nodes, realizing $\beta + \epsilon$ verifications per node to ensure if the fault succeeded or not. If not, perform a persistent fault on the next node; if so, undo the previous persistent fault and continue.
+\end{remark}
+
+%We can still remove Haystack randomness in the presence of a known corrective scheme : persistent fault on as many bits up until finding an error (denote this number n), then keep n-1 persistent fault, and go through all the remaining nodes, fault them, if it fault the output then its a share, if not then not. After, persistent fault the found shares, and remove as many persistent faults from the n original bits. Repeat the previous operation on these un-faulted bits, to find the shares, so forth and so on.
+
+\iffalse
+Using this correcting property, \autoref{alg:multi-persistentFaultAnalysis} allows the removal of at least $f$ bits of redundancy of an $f$-correcting scheme in $\bigO(N)$ time complexity, with $N$ the number of nodes of a given circuit protected by such scheme. It uses persistent faults, e.g. faults that definitively modify the circuit behavior, here by adding bit flippers to the original circuit.
+
+%{I don't like talking about circuits / nodes in these sections. The idea is that we can work purely with ciphers. Connections to WB context could be added but should be clearly specified, otherwise the reader will be confused.}
+
+\begin{algorithm}
+    \caption{Multi-Persistent Fault Analysis (MPFA)}
+    \label{alg:multi-persistentFaultAnalysis}
+    \textbf{Input:} A $N$-node circuit $C:\F^a_2\to\F^b_2$ protected by an $f$-correcting scheme, with $s-n$ bits of redundancy\\
+    \textbf{Output:} An equivalent $N$-node circuit $C':\F^a_2\to\F^b_2$ protected by a $0$-correcting scheme, with at maximum $s-n-f$ bits of redundancy\\
+    \begin{algorithmic}[1]
+    \State $C'\gets C$
+    \State Generate a set $S$ of random plaintexts in $\F_2^a$
+    \For{$i\in(1,\cdots,N)$}
+        \State %{why testing correction if the scheme guarantees correction?}
+        \State Perform a flipping fault on the $i^{th}$ node of the circuit $C'$
+        \If{every plaintext $P\in S$ verifies $C(P)=C'(P)$}
+            \State Make the fault on the $i^{th}$ node of the circuit $C'$ persistent
+        \EndIf
+    \EndFor
+    \State \Return{$C'$}
+    \end{algorithmic}
+\end{algorithm}
+
+MPFA depicted in \autoref{alg:multi-persistentFaultAnalysis} runs on every node; if they correspond to pseudo-random data, then flipping them does not impact the output of the circuit. The interesting part is when it runs over nodes that correspond to the shares of a bit value that is protected by a $f$-correcting scheme with an encoding function. In that case, by definition, any combination of $f$ faults can be corrected by it; therefore, the first $f$ nodes on which MPFA will perform a persistent fault will not impact the output.
+
+An $f$-correcting scheme corrects any fault of Hamming weight at most $f$ but may correct higher-weight faults for some of the inputs. Thus, we need to generate multiple plaintexts in the Multi-Persistent Fault Analysis, as we do not want to cause a persistent fault that would cause an uncorrected fault for some other plaintexts. Ideally, if an attacker knows how much random plaintext he needs to perform a subsequent attack, he can generate them and run MPFA and the following attack using the same set of plaintexts.
+
+For this set of plaintexts, the persistent-fault-induced circuit that MPFA returns ensures %{not really, some later fault can activate some fault detection in earlier nodes} that every supplementary fault applied onto the shares of a non-pseudo-random value will impact the output. If an attacker wants to remove all the pseudo-random bits of a circuit $C$ protected by a $f$-correction scheme, he should run MPFA first to obtain the modified circuit $C'$, to run the attack explained at the beginning of this section, uncovering the location of the exposed pseudo-random bits on $C'$, that correspond to their location on $C$.
+\fi
+
+While MPFA alleviates the redundancy of correcting schemes, it does not work on infective schemes. Indeed, while it is possible to distinguish a corrected output for the circuit from a faulted one, it is impossible to distinguish an infected output $\fuckoff$ from a faulted one, which prevents determining whether a persistent must be performed or not. However, it is interesting to note that a corrective scheme could be employed if an infective approach is performed on top of it.
+
+\paragraph{Randomness removal in the presence of a correcting scheme} In \autoref{st:Hay-randomness-removal} of \autoref{sec:cca}, we demonstrated that an attacker could remove the Haystack random bits of a Haystack cipher, as he knows if a fault he injected is successful by observing a non-null difference in the faulty / non-faulty Haystack ciphertexts. However, if a countermeasure detects and corrects the fault, the attacker cannot observe such a difference. In the following, we will show that an attacker can still succeed in removing the Hay randomness by performing an attack similar to the Multi-Persistent Fault Attack presented as a proof of \autoref{st:mpfa-on-haystack-cs}.
+
+\begin{definition}[$\text{Haystack-CS}^{\,\$}$]
+    Consider the error correcting Haystack-CS$_f$ cipher defined in \autoref{def:haystack-cs} which can correct up to $f$ faults. Define $E_{f,k,r}^\$$ and $D_{f,k,r}^\$$ as the previous decoding and encoding functions in the presence of Haystack random bits, such that: 
+    \[
+    E_{f,k,r}^\$=\text{Shuffle}_k(E_f,{\$}_1,\cdots,{\$}_r)\text{ and } D_{f,k,r}^\$=\text{Unshuffle}_k(D_f),
+    \]
+    and define $\text{Haystack-CS}_{f,k,r}^{\,\$}=(E_{f,k,r}^\$,D_{f,k,r}^\$)$.
+\end{definition}
+
+
+\begin{proposition}
+\label{st:Hay-randomness-removal-against-correcting-scheme}
+    In the CCA-1 model, an attacker can remove the Hay random bits even against a correcting scheme in $\bigO(\beta(s+r))$ queries and time complexity.
+\end{proposition}
+
+\begin{proof}
+    Let $\epsilon\in\mathbb{Z}_{>0}$ be a parameter. Perform $T=\beta+\epsilon$ queries with random inputs, obtaining $\epsilon$ plaintext/ciphertext pairs $(\vec{p}_i,\vec{c}_i), 1\leq i\leq T$. As for the previous proof, using MPFA, perform persistent faults and ask for queries using the same plaintexts $\vec{p}_i$ until the ciphertext does not match. Let us denote the number of persistent faults necessary to fault the ciphertext consistently by $n$. Since there are $r$ Hay random bits, the persistent fault might also be on Hay bits, so $n\geq f$. Keep $n-1$ of the previous persistent faults, and, using the proof of \autoref{st:Hay-randomness-removal}, for each of the remaining $s+r-n$ output bits of the Haystack cipher, we fault it and generate $\beta+\epsilon$ queries using the same plaintexts $p_i$ to observe if the ciphertexts are matching $\vec{c}_i$. If the ciphertexts match, the faulted bit is a Hay randomness and can be ignored; otherwise, it is one of the shares of Haystack-CS$_f$. We can now perform persistent faults on these $m\leq n$ newly found shares, and remove a set of $m$ persistent faults of those of the first step, to fault them individually to uncover new shares or remove more Hay random bits. Repeat until removing all the Hay randomness of $\text{Haystack-CS}_{f,k,r}^{\,\$}$.
+\end{proof}
+
+
+\subsection{Ineffective Fault Attacks: Haystack forgery attack}
+\label{subsec:forgery}\index{Ineffective Fault Attack (IFA)}
+
+The Ineffective Fault Attacks (IFA), firstly introduced in \cite{CHES:Clavier07} exploit information on the faults that do not impact the output. For instance, giving two bit variables $a$ and $b$ such that $a\cdot b$ is computed, faulting $a$ to stuck it at 0 will generate a fault only when $b$ is equal to 1 and when $a$ is supposed to be equal to 1, which gives information. SIFA attack \cite{TCHES:DEKMMP18} expanded the attack by assessing the probability of success of a fault. 
+
+In white-box cryptography, the model guarantees fault success with bit precision, which allows broader attacks. For instance, in \cite{Book}, the authors showed that it is possible to recover share locations of the ISW masking scheme shares by performing groups of two simultaneous faults: if the double fault does not impact the output of the implementation, either the two bits are pseudo-random data, or the two elements are shares of the same encoded value. Similarly, in \cite{JCEng:GPRW20}, the authors showed that faults allow the retrieval of the main slot of a dummy shuffling countermeasure: if the fault of a share impacts the output, then, for this trace, the share is one of the main slot; if not, it is one of the dummy slots. Similarly, faulting a share of Haystack-SEL$_{\ell,d}$ from \autoref{def:haystack-sel} without Hay randomness gives two different outcomes: either the fault is effective all the time and the share is linear, or the fault is ineffective with probability $1-1/2^d$ and the share is non-linear. %Also, after failing a fault on Haystack-SEL$_{\ell,d}$, we end up with two different Haystack ciphertexts for the same given Haystack plaintext, which is a forgery attack. This shows that an attacker can benefit from the knowledge of not succeeding in a fault to retrieve information on the scheme, and that fault countermeasures should counter forgery attacks.
+
+These ineffective faults create another state value, leading to a valid ciphertext. In the Haystack CCA model, this corresponds to a forgery attack: creating a new Haystack ciphertext that the decryption function will consider valid. Therefore, a CCA countermeasure must resist forgery attacks, which include SIFA.
+
+%%{not following the idea, need to be explained better}
+%Therefore, it is important to prevent an attacker from doing inefficient fault attacks, which is depicted by a forgery attack in the CCA model. Furthermore, suppose an infective countermeasure has been employed. In that case, a forgery attack also corresponds to successfully finding a fault that is not detected nor infected by the scheme, allowing efficient fault attacks.
+
+\iffalse
+\begin{example}
+    Consider Haystack-SEL$_{\ell,d}$ from \autoref{def:haystack-sel}, without the $r$ Hay random bits. As explained in \autoref{st:flda-on-haystack-sel}, an attacker can mount a filtered attack \cite{TCHES:ChaUdo24} to break the scheme in the CPA model. Here we will show that a forgery attack in the CCA model can detect if a SEL share is linear or non-linear, which could be used to enhance the FLDA attack by knowing what bit variable to filter.
+    
+    In the CCA model, after generating $T=\lambda+\epsilon, \lambda=2^d, \epsilon\in\Z_\geq$ pairs of plaintexts/ciphertexts, an attacker can try to fault the $s$ output bits, each time querying $T$ new ciphertexts using the same plaintexts. If none of the $T$ newly generated ciphertexts match the previous ones, the attacker has faulted a linear share of SEL. Otherwise, if the ciphertexts match on average $1-1/2^{d}$ (if he observes a mismatch), he has faulted a non-linear share.
+
+    After failing a fault on Haystack-SEL$_{\ell,d}$, we end up with two different Haystack ciphertexts for the same given Haystack plaintext, which is a forgery attack. This shows that an attacker can benefit from the knowledge of not succeeding a fault to retrieve information on the scheme, and that fault countermeasures should counter forgery attacks.
+\end{example}
+\fi
+
+%%{Talk about it and present faulty-FLDA to reduce its complexity : Against SEL, fault every node over 2$^d$+1 traces, and observe if the ciphertext match or not. If it perfectly match, it's random data, if never it's linear share, if sometimes, it's where to perform the filtering : filter it and run LDA on the found linear shares. Costs O(2$^d$*N+W$^{(omega-1)}+|K|W)$, with W smaller in comparison.}
+
+
+%Similar attacks can be mounted on other haystack ciphers designed to resist CPA attacks. Indeed, the SEL masking scheme of degree $d$ (\cf\autoref{def:haystack-sel}) is also susceptible to this 2-fault attack to locate its linear shares, but also a single-fault attack: faulting one of its non-linear shares causes a faulty output with probability $\left(\frac{1}{2}\right)^d$, allowing an attacker to uncover their location. Similarly, in \cite{JCEng:GPRW20}, the authors showed that faults allow the retrieval of the main slot of a dummy shuffling countermeasure (\cf\autoref{def:haystack-ds}).
+
+\paragraph{Linear Fault Recoding (LFR):}\index{Linear Fault Recoding (LFR)} We show that there exists an attack on countermeasures based on linear codes. This attack, \textit{Linear Fault Recoding} (LFR), as for LDA previously explained in the proof of \autoref{st:lda-on-haystack-isw}, exploits the fact that an attacker can observe linear relations between the output elements of a haystack cipher. An attacker is not limited to bit-flip faults, and here we show that faulting the elements of the ciphertext following the found linear equations allows constructing valid codeworlds of the linear code countermeasure, removing its redundancy, even if it is combined with other schemes.
+
+\begin{definition}[Haystack-CCA-CB]
+    \label{def:Haystack-CCA-CB}
+    Let Haystack-CCA($E_{\text{CCA}},D_{\text{CCA}}$) be a secure Haystack cipher against any CCA attacker, with $E_{\text{CCA}}: \F_q^n\to\F_q^{m'}$, and $D_{\text{CCA}}: \F_q^{m'}\to\F_q^n\cup\{\fuckoff\}$ such that sampling $m+\epsilon$ ciphertexts spans the ciphertext space.
+    
+    Furthermore, let $\text{Haystack-CB}_{\ell,G}=(E_{\vec{k},\ell,G},D_{\vec{k},\ell,G})$ with $E_{\vec{k},\ell,G}: \F_q^{m'}\to\F_q^{m}$, and $D_{\vec{k},\ell,G}: \F_q^{m}\to\F_q^{m'}\cup\{\fuckoff\}$ be a Code-Based haystack cipher following \autoref{def:haystack-cb}, with no random bits and encoding function for a given matrix $G \in \F^{(m' + \ell) \times m}$, and with the corresponding decoding function $D_{\vec{k},\ell,G}$ returning the vector $\vec{p}\in\F_q^{m'}$ if there exists a vector $\vec{v}\in\F_q^\ell$ such that $\vec{x}=(\vec{p}||\vec{v})G$, $\fuckoff$ otherwise.
+
+    Let Haystack-CCA-CB$_{\vec{k},\ell,G}=(E_{\vec{k},\ell,G}(E_{\text{CCA}}),D_{\vec{k},\ell,G}(D_{\text{CCA}}))$ be the composed Haystack cipher with:
+    \[\F_q^n\xrightarrow{E_\text{CCA}}\F_q^{m'}\xrightarrow{E_{\vec{k},\ell,G}}\F_q^m ~\text{ and }~ 
+    \F_q^n\cup(\fuckoff)\xleftarrow{D_\text{CCA}}\F_q^{m'}\cup(\fuckoff)\xleftarrow{D_{\vec{k},\ell,G}}\F_q^m\]
+\end{definition}
+
+\begin{proposition}
+\label{st:lfr-on-haystack-code}
+    In the CCA1 model, it is possible to remove the $m-m'$ bits of redundancy of $\text{Haystack-CB}_{\ell,G}$ from Haystack-CCA-CB$_{\ell,G}$ in query complexity $\bigO(m)$ and time complexity $\bigO(m^{\omega+1})$.
+    
+    %There exists an IND-CCA1 adversary against the composed Haystack cipher Haystack-CCA-Code$_{A}=(E_{A}(E_{\text{CCA}}),D_{A}(D_{\text{CCA}}))$ with query complexity $\bigO(s)$ and time complexity $\bigO(s^\omega)$.
+\end{proposition}
+
+\begin{proof}    
+    Let $\epsilon \in \Z_{>0}$ be a parameter and set $T=m+\epsilon$. As for the proof of \autoref{st:lda-on-haystack-isw}, perform $T$ queries with random inputs, obtaining ciphertexts $\vec{c}_i=E_{\vec{k},\ell,G}(E_{\text{CCA}}(\vec{c}_i)) \in \F_q^{m}$, $1 \le i \le T$. Let $C$ be the $(m+\epsilon)\times (T)$ matrix with rows $(\vec{c}_i)_i$. Observe that the matrix $C$ is uniformly random over $\F_q$. Thus, it has a non-trivial right kernel with negligible probability (exponentially small in $\epsilon$). It follows that $C$ has full rank $m$ with overwhelming probability. Since the rows are made of vectors constructed with the linear expression $(E_{\text{CCA}}(\vec{p}_i)||\$^\ell)G$, given an index $i\in(1,\cdots,m)$, if $\vec{C}_i$, the $i^{th}$ column of $C$ is not linearly independent from the others, we can find the set of indices $S, i\notin S$ of columns $\vec{C}_j, j\in S$, such that $\vec{C}_i=\sum_{j\in S}\vec{C}_j$. Let $\vec{v}$ be a vector in $\F_q^s$ and let it satisfy $\vec{v}=\sum_{j\in S}\vec{v}_j$. The vector $\Vec{v}$ follows the sets of conditions to be a valid codeword of Haystack-CB$_{\ell,G}$. Therefore, once we have determined the linear relations of the code-based countermeasure, to fault a share of index $i$, we replace it with the sum of the shares of indexes in $S$, creating a valid codeword and an undetected fault. Similarly, we can find the family of $m'$ vectors that spans the matrix $C$, which allows us to reduce the space of possible valid ciphertexts of Haystack-CCA-CB from $q^m$ to $q^{m'}$.
+\end{proof}
+
+\begin{remark}
+    If only a linear code-based countermeasure has been employed, it is possible to mount a CCA1 forgery attack by taking one of the ciphertexts and faulting it until finding a ciphertext not previously queried. This attack is implemented in SageMath \cite{sagemath} for exposition\footnote{\url{https://codeberg.org/HaystackCiphers/HaystackCiphers}}.
+\end{remark}
+
+While we effectively reduced the redundancy of the combined countermeasure by removing the redundancy brought by the Haystack-CB cipher, we did not break it totally, as the retrieved valid elements in $\F_q^{m'}$ are still mixed linearly. One can observe that the LFR attack does not require any knowledge of the underlying matrix $G$ of the linear code-based countermeasure, so hiding it from an attacker does not prevent the attack. The assumption that the Haystack-CCA cipher should span the ciphertext space after $m+\epsilon$ queries ensures that the set of ciphertexts in $\F_q^{m'}$ creates a matrix that achieves full rank; otherwise, the LFR attack could make wrong linear assumptions, as Haystack-CCA could induce some linear equations. We emphasize that the LFR attack is not limited to code-based countermeasures. For instance, it can break the time redundancy with comparison proposed in \cite{IEEE:Bar-ElCNTW06}, even if more than two duplicates of the scheme are made, since the decoding function is linear.

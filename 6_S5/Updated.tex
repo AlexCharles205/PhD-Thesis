@@ -1,0 +1,1467 @@
+\newcolumntype{L}[1]{>{\raggedright\let\newline\\\arraybackslash\hspace{0pt}}m{#1}}
+\newcolumntype{C}[1]{>{\centering\let\newline\\\arraybackslash\hspace{0pt}}m{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\let\newline\\\arraybackslash\hspace{0pt}}m{#1}}
+\newcommand\CheckM{\ding{51}}
+\newcommand\Cross{\ding{55}}
+
+
+\begin{abstract}    
+    In white-box cryptography, the DCA attack broke early encoding-based countermeasures, leading to the utilization of masking schemes against a surge of local attacks. The recent filtering attack from CHES 2024 broke the last viable masking scheme from CHES 2021, which resisted both computational and algebraic attacks, raising the need for new countermeasures.
+
+    %\medskip
+    In this work, we propose two countermeasures in the white-box setting by performing the first formal study of the combinations of existing countermeasures and demonstrating that applying Dummy Shuffling (EUROCRYPT 2021) then ISW masking (CRYPTO 2003) to a circuit carries algebraic, correlation, and filtering security - necessary conditions to withstand state-of-the-art non-invasive local attacks. We also show that applying these two countermeasures in the opposite order leads to a rather strong higher-order filtering (HOF) attack, highlighting the importance of the order of application of the combined countermeasures.
+
+    We also propose a new masking scheme called \textit{S5}, standing for Semi-Shuffled Secret Sharing Scheme, a scheme merging Dummy Shuffling and ISW in a single countermeasure more efficiently than a direct composition.
+    %that behaves like the ISW masking scheme with the structure of Dummy Shuffling, to minimize the implementation cost while withstanding every non-invasive local white-box attack of the literature.
+\end{abstract}
+
+%%%% 7. PAPER CONTENT %%%%
+\section{Introduction}
+In 1999, Kocher, Jaffe, and Jun \cite{C:KocJafJun99} showed that an implementation can be vulnerable if there is a leak of its side-channel information, such as electrical power consumption or timing of the execution, which startled the development of the side-channel field. Later, in 2002, Chow, Eisen, Johnson, and van Oorschot \cite{DRM:ChowEJO02,SAC:CEJV02} broadened the question by supposing that an attacker could fully access the implementation during computation, which they referred to as white-box. For example, a white-box attacker observing the intermediate values can find the state before and after adding the key and easily recover it. Therefore, the authors proposed encoding the intermediate values of the ciphers and performing computations through a set of lookup tables. These tables typically represent three consecutive operations composed in one unit: decode the encoded input, perform operations, and re-encode the output. While the attacker knows the lookup tables in the white-box context, the idea of \cite{DRM:ChowEJO02} was that decomposing the tables would be difficult.
+%he would be unable to recover the middle operation.
+Different encoding designs were proposed \cite{XiaoLai,Karroumi}, but all were broken with a variety of attacks \cite{SAC:BilGilEch04,SAC:DeMRoePre12,SAC:LRDRP13}.
+
+In 2016, Bos, Hubain, Michiels, and Teuwen \cite{CHES:BHMT16} showed that a white-box adaptation of the \textit{differential power analysis} from \cite{C:KocJafJun99}, which they called \textit{differential computational analysis} (DCA), can be applied to break encoding-based white-box implementations (studied subsequently in more detail in \cite{ACNS:ABMT18,fixTCHES:RivWan19}) without any adaptation to the encoding design. This new family of attacks, the local attacks, also referred to as "side channel", "automated," or "trace-based" attacks, can be performed with no human knowledge or interaction with the white-box countermeasure and are topical amongst the white-box research. Traditional side-channel masking schemes such as ISW \cite{C:IshSahWag03} thwart the DCA attack. Consequently, \cite{AC:BirUdo18,JCEng:GPRW20} presented a new local attack, \textit{linear decoding analysis} (LDA), that can efficiently break linear masking schemes in the white-box context. In particular, it has been used during the WhibOx 2017 contest to break the winning white-box implementation of the AES \cite{CHES:GPRW17}.
+
+To prevent the LDA attack, Biryukov and Udovenko proposed the first nonlinear masking scheme \cite{AC:BirUdo18}, and another countermeasure called \textit{Dummy Shuffling} \cite{EC:BirUdo21}. Although these countermeasures are susceptible to the DCA attack alone, it was suggested that they can be combined with a correlation-resistant scheme, such as ISW. The combination would theoretically resist both DCA and LDA by forcing the two attacks to use higher-order/degree variants (HODCA \cite{COSADE:BRVW19}, HDDA \cite{JCEng:GPRW20}), which have an exponential cost based on their order/degree. However, they did not provide details on how such a combination should be performed or offer a security analysis of the result.
+
+Seker, Eisenbarth, and Liskiewicz \cite{TCHES:SekEisLis21} proposed a masking scheme \textit{(SEL)} of degree up to three, generalizing the quadratic scheme from \cite{AC:BirUdo18} and making it much lighter.
+%to lighten the weight and propose security proofs for an implementation resisting both attacks.
+Optimizations of higher-order/degree attacks were found \cite{TCHES:GouRivWan20,TCHES:TGCX23}, while remaining slow for high-degree instances of the SEL masking scheme. However, Charlès and Udovenko have recently shown that all instances of this scheme are vulnerable to LPN-based attacks \cite{CHES:ChaUdo23} and \textit{filtered linear decoding analysis} (FLDA) \cite{TCHES:ChaUdo24}, rendering this scheme insecure on its own.
+
+\paragraph{Our contributions} The break of the SEL masking scheme by filtering attacks left no viable countermeasure against local attacks. Therefore, in this study, we extend the work of \cite{EC:BirUdo21} from EUROCRYPT 2021 by proposing the first formal study of the combinations of the two main countermeasures: the ISW masking scheme and Dummy Shuffling, and a new, more efficient scheme called S5, which, to the best of our knowledge, are the only countermeasures able to resist the non-invasive local white-box attacks in the literature to date.
+
+\begin{enumerate}[itemsep=.23em]
+    \item \textit{(ISW and Dummy Shuffling Combination)} ISW and Dummy Shuffling achieve correlation and algebraic resistances respectively, and we demonstrate that applying both countermeasures sequentially to a circuit carries both resistances and withstands state-of-the-art attacks. Furthermore, we emphasize the importance of the order of application of countermeasures, as applying ISW before Dummy Shuffling yields a different circuit structure from the reverse order, with distinct implementation sizes and security levels.
+    
+    \item \textit{(Higher-Order Filtering)} We demonstrate that performing ISW followed by Dummy Shuffling is vulnerable to a Higher-Order Filtering attack of lower complexity than expected. At the same time, the other order of application is more resistant. 
+    This contradicts the earlier belief that the combination order is not essential.
+    %This is the first time that a Higher-Order filtering attack outperforms the usual HDDA attack, which highlights the importance of considering these newly introduced attacks for the following countermeasure designs.
+    
+    \item \textit{(Semi-Shuffled Secret-Sharing Scheme)} To lower the implementation cost of Dummy Shuffling composed with ISW while having equivalent security properties, we propose \textit{S5}, a new countermeasure extending the \textsc{and} gadget of ISW by splitting the information of only one of its shares among different slots, using a structure similar to Dummy Shuffling.
+
+    \item \textit{(Benchmarks)} We provide theoretical estimations and experimental benchmarks for the gate costs of all three combined countermeasures.
+    \item \textit{(Security proofs)} Finally, we extend the algebraic proof from \cite{EC:BirUdo21} to S5 and the two combinations of countermeasures, prove Strong Non-Interference (SNI) \cite{CCS:BBDFGS16} of the S5 gadget, and verify it up to 14 shares using the MaskVerif tool \cite{ESORICS:BBCFGS19}. Furthermore, we computed and showed that the various local attacks are inefficient on a S5-protected toy-AES. 
+\end{enumerate}
+The supporting code implementing S5, security proofs and benchmarks is available at: \url{https://github.com/AlexCharles205/S5}
+
+%\paragraph{Outline}
+
+\section{Notations and definitions}
+
+\begin{itemize}
+    \item The binary field is denoted by $\F_2$ and the vector space of dimension $n$ over $\F_2$ is denoted by $\F_2^n$.
+    \item For a vector $v\in\F_2^n$ (\textit{resp.} a list $L$ of $n$ elements), we denote its $i^{th}$ element, $1\leq i\leq n$, by $v_i$ (\textit{resp.} $L_i$), such that $v=(v_1,\cdots,v_n)$ (resp. $L=(L_1,\cdots,L_n)$).
+    \item We denote the addition in this binary field by ``$\oplus$'', also called \textsc{xor}, and we keep these notations when adding two vectors of $\F^n_2$.
+    \item Similarly, we denote the multiplication in $\F_2$ by ``$\cdot$'', also called \textsc{and}, and we extend these notations to multiply two vectors from $\F^n_2$ coordinate-wise.
+    \item $m$ vectors from $\F_2^n$ (resp. lists of $n$ elements) can be arranged in a $n\times m$ matrix (resp. two-dimensional list) $M$. The element of $M$ of the $i^{th},i\in(1,\cdots,n)$, row and the $j^{th},j\in(1,\cdots,m)$, column is denoted by $M_{i,j}$.
+    \item We denote the number of elements in a given list, vector, or set $X$ by $|X|$.
+    \item For a Boolean function $f$, we denote its weight (the number of preimages of 1) by $|f|$.
+    %\item We denote $\sum_{i=0}^b\binom{a}{i}$ by $\binom{a}{\leq b}$, and we have $O(\binom{a}{\leq b})=O(\binom{a}{b})=a^b$, for $b<<a$.
+    \item We denote the matrix multiplication exponent by $\omega$, which depends on the algorithm employed: $\omega\approx2.8$ for the Strassen algorithm \cite{Strassen1969}.
+    %\item We denote the function composition by "$\circ$", such that, given two functions $f$ and $g$ applied to en element $e$, we have $(g\circ f)(e)=g(f(e))$.
+    % \item The correlation of two vectors $u,v\in\F^n_2$ is given by the function:
+    % $$cor(u,v):=\frac{m_{1,1}m_{0,0}-m_{0,1}m_{1,0}}{\sqrt{(m_{0,0}+m_{0,1})(m_{0,0}+m_{1,0})(m_{1,1}+m_{0,1})(m_{1,1}+m_{1,0})}}$$
+    % Where $m_{a,b}, (a,b)\in\F^2_2$ refers to the number of indices $i\in(1,\cdots,n)$ where $u_i=a$ and $v_i=b$.
+    \item A fresh randomness is denoted by $\$$, and is computed by a pseudo-random number generator in the white-box setting, which is outside of the scope of this paper. A variable $v$ receiving a fresh random value is denoted by $v\gets\$$.
+\end{itemize}
+
+\section{The framework}
+
+In white-box cryptography, the attacker has full access to the implementation of a cryptographic primitive and its environment. This field of research, introduced in 2002, encompasses many different attack vectors, and remains a hard open problem. Designing a white-box implementation requires preventing all of these attacks, while thwarting even one is already an open question. Hence, in this article, we will focus on proposing efficient countermeasures against the topical non-invasive local attacks as defined in \cite{AC:ChaUdo25}, also referred to as "trace-based," "automated" or "side-channel" attacks. We do not claim the security of our countermeasures against invasive local attacks in the white-box setting, also known as fault attacks, or any other de-obfuscation methods.
+
+Finding a countermeasure against non-invasive local attacks has remained an open issue since its introduction in 2016 in \cite{BH:SMH15,CHES:BHMT16}, where the authors proposed adapting Differential Power Analysis from the hardware cryptography field, as proposed by \cite{C:KocJafJun99}, to the white-box field. These newly introduced attacks have proven to be extremely efficient in theory \cite{ACNS:ABMT18,fixTCHES:RivWan19} and in practice, as local attacks were mounted to break most of the challenges of the 2017 and 2019 editions of the WhibOx contest in a very short time \cite{CHES:GPRW17}. Indeed, these attacks do not require human interaction or knowledge of the countermeasure, so they are always tried first and are critical to thwart.
+
+\subsection{Preliminaries}
+
+\paragraph{Circuits and masking schemes} Any stateless implementation can be represented as a \textit{Boolean circuit}, a representation using only bit variables that are related to each other with bitwise gates (\textsc{and, xor} and \textsc{not}), that a masking scheme can transform. A masking scheme encodes each bit variable $v$ into $n>1$ \textit{shares} using an \textit{encoding function}, such that the corresponding \textit{decoding function} applied to these $n$ bit variables retrieves the original bit variable $v$. Each of these $n$ shares carries partial information about $v$, forcing an attacker to analyze multiple shares to retrieve the complete information about $v$.
+
+To perform a bitwise gate without having to decode the $n$ input shares (of each input) and thus leaking information on $v$, the gates are replaced by \textit{gadgets}, which perform operations without leaking information and output the shares of the resulting variable. For instance, instead of having \textsc{xor}$(x,y)=z=x\oplus y$, we would have the shares $(x_1,\cdots,x_n)$ and $(y_1,\cdots,y_n)$ as input such that $\text{Decode}((x_1,\cdots,x_n))=x$ and $\text{Decode}((y_1,\cdots,y_n))=y$, and we would replace the \textsc{xor} by its gadget $\text{Gadget}\textsc{Xor}((x_1,\cdots,x_n),(y_1,\cdots,y_n))=(z_1,\cdots,z_n)$ satisfying $\text{Decode}((z_1,\cdots,z_n))=z=x\oplus y$.
+
+In the next subsections, we show that the decoding function often \textsc{xor}s shares together to resist correlation attacks, and can perform other methods to resist algebraic attacks, which leads to the following definition:
+
+\begin{definition}
+\label{def:linearpart}
+    Let $\mathcal{D}:\F_2^n\mapsto\F_2$ be a decoding function of a masking scheme $\mathcal{M}$ and $v$ a bit variable represented by $n$ shares. $\mathcal{D}$ can be expressed as $\mathcal{D}(v)=L(v_1,\cdots,v_a)\oplus N(v_{a+1},\cdots,v_n)$, with linear $L:\F_2^a\to\F_2$, $a\leq n$, and nonlinear $N:\F_2^{n-a}\to\F_2$.
+    We call $L$ the \textit{linear part} of $\mathcal{M}$ and $N$ the \textit{nonlinear part} of $\mathcal{M}$.
+\end{definition}
+
+\begin{example}
+    The BU masking scheme (\cf\autoref{subsec:maskingschemes}) has a decoding function $\mathcal{D}(x_1,x_2,x_3)=x_1\oplus x_2\cdot x_3$. The linear part of BU is $x_1$, and its nonlinear part is $x_2\cdot x_3$.
+\end{example}
+
+\begin{example}
+    The ISW$_\ell$ masking scheme (\cf\autoref{subsec:maskingschemes}) has a decoding function $\mathcal{D}(x_1,\cdots,x_\ell)=x_1\oplus\cdots\oplus x_\ell$. The linear part of ISW$_\ell$ is $\mathcal{D}$ entirely, and it has no nonlinear part.
+\end{example}
+
+\begin{definition}
+\label{def:noiserate}
+    %The \textit{noise rate} of a masking scheme $\tau$ is the probability that its nonlinear part equals one.
+    Let $\mathcal{D}:\F_2^n\mapsto\F_2$ be the decoding function of a masking scheme with $n$ shares, and let $\mathcal{L}$ be the set of linear functions mapping $\F_2^n$ to $\F_2$. The \textit{noise rate} of the masking scheme is given by:
+    \[\tau=\min_{f\in\mathcal{L}}\left(\frac{\sum_{x\in\F_2^n}[\mathcal{D}(x)\oplus f(x)]}{2^n}\right),\]
+where the sum in the numerator is over the integers.% It only depends on the nonlinear part $N$.
+\end{definition}
+
+% \begin{example}
+%     The BU masking scheme (\cf\autoref{subsec:maskingschemes}) has a decoding function $\mathcal{D}(x_1,x_2,x_3)=x_1\oplus x_2\cdot x_3$. Choosing the linear function $f(x_1,x_2,x_3)=x_1$ shows that its noise rate is $\tau=\frac{1}{4}$.
+% \end{example}
+
+\begin{example}
+    The BU masking scheme (\cf\autoref{subsec:maskingschemes}) that has a decoding function $\mathcal{D}(x_1,x_2,x_3)=x_1\oplus x_2\cdot x_3$ has a noise rate $\tau=\frac{1}{4}$:
+
+    Since BU is constituted of $x_1$, $x_2$, and $x_3$, its set of linear functions is their \textsc{xor} combination. We can compute the noise for each of them :
+    $f(x_1,x_2,x_3)\mapsto x_1$, $f(x_1,x_2,x_3)\mapsto x_1+x_2$, and $f(x_1,x_2,x_3)\mapsto x_1+x_3$ match the output of $\mathcal{D}(x_1,x_2,x_3)$ $3/4$ of the time;
+    $f(x_1,x_2,x_3)\mapsto x_2$ and $f(x_1,x_2,x_3)\mapsto x_3$ match it $1/2$ of the time;
+    $f(x_1,x_2,x_3)\mapsto x_2+x_3$ $1/4$ of the time;
+    therefore, the lowest value of these probabilities is $1/4$.
+\end{example}
+
+
+\paragraph{Traces} Our study focuses on countermeasures against non-invasive local attacks in the white-box model. These attacks are fully automated and only require as input the \emph{computational traces} of the implementation. In the side-channel model, also known as the grey-box model, a trace refers to the side-channel information leaked during the encryption of a plaintext. In the white-box setting, since we have full access to the implementation, we have direct access to the bit values used to perform the encryption, without any measurement noise.
+
+We can record every bit value computed by every bitwise gate to generate traces over different inputs. These bitwise gates are called \textit{nodes}. Over $T$ plaintexts, a \textit{node} will take $T$ different values in $(0,1)$, which gives a vector of dimension $T$ over $\F_2$, called the \textit{node vector}. We can arrange all of the $N$ node vectors $V_i \in \F_2^T$, $i\in(1,\cdots,N)$ in a $T\times N$ matrix over $\F_2$ as follows:
+$$
+\bordermatrix{
+                           & \text{node}~ 1     & \text{node}~ 2    & \cdots & \text{node}~ N     \cr
+    \text{trace}~ 1      & V_{1,1}       & V_{1,2}      & \cdots & V_{1,N}       \cr
+    \text{trace}~ 2      & V_{2,1}       & V_{2,2}      & \cdots & V_{2,N}       \cr
+    \hspace{1.3em}\vdots & \vdots        & \vdots       & \vdots & \vdots         \cr
+    \text{trace}~ T      & V_{T,1}       & V_{T,2}      & \cdots & V_{T,N}       \cr
+            }
+$$
+
+\paragraph{Selection function} In combination with the traces, a selection function is needed to perform a non-invasive local attack. In the case of the AES, an attack often recovers the key byte by byte. Since the input and the AES Sbox are known, it is possible to brute-force the 256 key byte possibilities and deduce for each of them (say) the first bit of the output of the AES Sbox of the first round. For another input, we can compute 256 new values for each possibility of the key bytes. Over $T$ traces, we obtain 256 vectors in $\F_2^T$ per key byte, denoted by \textit{node vectors}. The set of selection vectors
+%of a selection function of a cryptographic primitive is called the \textit{selection func space} and
+is denoted by $\K$. For the AES, we have $|\K|=4096$\footnote{It is often beneficial to consider more selection functions, such as other outputs of the S-box or their linear combinations. For illustration purposes, we only consider the minimal such set.}.
+
+Consider an unprotected circuit of an AES implementation. One of its nodes will correspond to the first bit of the output of the first Sbox of the first round. With enough traces and a selection function, it is possible to distinguish one of the node vectors corresponding exactly to one of the selection vectors. With enough traces, we can be confident that the suggested key byte is the correct guess. This simple attack, called \textit{exact matching}, explains the base principle of non-invasive local attacks, but it is not enough to break protected circuits.
+
+\subsection{Non-invasive local attacks in the white-box context}
+\label{subsec:Attacks}
+
+\paragraph{Differential Computational Analysis (DCA)} The first white-box implementations \cite{DRM:ChowEJO02,SAC:CEJV02} employed nibble (4-bit) encodings as a countermeasure, thereby making the involved node vectors distinct from the selection vectors. However, \cite{CHES:BHMT16} showed in their \textit{Differential Computational Analysis} attack (DCA) that some of the node vectors correlate with the correct selection vectors despite the encodings \cite{Sasdrich0G16,fixTCHES:RivWan19,CHES:CH24}.
+%, \textit{i.e.} the ratio of matches (or mismatches) between some of the node vectors and some of the selection vectors was not one-half, like for random values.
+By computing the correlation of each of the node vectors with the selection vectors, Bos \al showed that the highest absolute correlation score achieved by the selection vector among the 256 guesses of a key byte corresponds to the correct guess, with enough traces.\\
+\textit{To prevent a correlation attack, a countermeasure should have a non-empty linear part.}
+
+\paragraph{Linear Decoding Analysis (LDA)} To thwart correlation attacks, linear masking schemes have been employed, which force an attacker to find a subset of node vectors that \textsc{xor}s to one of the selection vectors to retrieve the corresponding key byte. In \cite{cryptoeprint:GPRW}, the authors noted that linear algebra can be performed in the white-box context, as we have access to the traces without any noise. Therefore, an attacker can attempt to determine if one of the selection vectors is a solution to a linear equation among all the node vectors. However, solving a linear equation over all the node vectors would often require impractical amounts of time and memory, so we need to attack subsets of nodes.
+
+A simple method to attack relevant subsets is a \emph{sliding window}, which consists of taking the $\W$ consecutive node vectors ($\W$ is called \emph{the window size}), performing the attack, and sliding forward by $\Sl\leq\W$ nodes, to take the $\Sl+1,\cdots,\Sl+\W$ next nodes, and so on. In this work, all the attack complexities will be given as a function of the subset size, denoted by $\W$ for this reason. Other techniques to choose more efficient subsets also exist \cite{TCHES:GouRivWan20,TCHES:TGCX23}, but are considered software analysis and are out of the scope of this paper.\\
+\textit{To prevent an algebraic attack, a countermeasure should have a non-empty nonlinear part.}
+
+\paragraph{Higher-Order attacks (HDDA, HODCA)} Some nonlinear masking schemes have been employed to prevent such algebraic attacks. Still, it is possible to perform a Higher-Order version of the DCA attack (HODCA) \cite{COSADE:BRVW19} against correlation-resistant schemes, and a Higher-Degree version of the LDA attack (HDDA) \cite{JCEng:GPRW20} against masking schemes and algebraic-resistant schemes. Both these techniques use the same idea of extending the window by appending all the combinations of \textsc{xor} (resp. \textsc{and}) of node vectors before performing DCA (resp. LDA). This extension of the window adds $\sum_{i=2}^{\Ord}\binom{\W}{i}$ new vectors, where $\Ord$ is the order or degree, which is equivalent to an exponential increase in $\Ord$. Therefore, these attacks are exponential in their order or degree.\\
+\textit{To prevent higher-order attacks, a countermeasure should have tunable parameters.}
+
+\paragraph{White-Box Learning Parity With Noise (WBLPN)} This attack, presented in \cite{CHES:ChaUdo23}, shows that performing a non-invasive local attack in the white-box setting can be considered as solving a Learning Parity with Noise (LPN) problem. The LPN problem consists of solving linear equations in the presence of noise. In the white-box setting, we can consider that the nonlinear part of a masking scheme is a noise source occurring with probability $\tau$ following the noise rate $\tau$. This attack is exponential in $\W$, but the lower $\tau$ is, the more efficient the attack becomes and can compete with the higher-order ones.\\
+\textit{To prevent WBLPN attacks, the noise rate of a countermeasure should not be low.}
+
+\paragraph{Filtering attacks (FLDA, HOF)} In \cite{TCHES:ChaUdo24}, a new class of attacks called \textit{filtering} was proposed, which nullifies one share by selecting the subset of traces where the node corresponding to the share equals zero. This methodology is very efficient against masking schemes that have a nonlinear part consisting of a few monomials of high degrees, as nullifying one of the shares of a monomial nullifies the whole nonlinear monomial ($x_1\cdot x_2\cdot x_3$ becomes equal to zero if we force one of the three variables to be equal to zero). The authors also proposed Higher-Order Filtering (HOF) for future countermeasure designs, which nullifies multiple shares simultaneously. This will serve as a useful attack in the following sections.\\
+\textit{To prevent Filtering attacks, setting a few shares to constant values should not tamper with the security of the scheme.}
+
+\medskip
+To summarize, \autoref{tab:recapatk} shows all the available attacks and their best time and space complexities in the literature.
+\begin{table}[htb]
+    \centering
+    \caption{Time and space complexities of non-invasive local attacks in the white-box context onto a subset of nodes of size $\W$. $\omega$ is the matrix multiplication exponent, $|\K|$ is the number of selection vectors (4096 for the AES), $\tau$ is the noise rate of the countermeasure, $k_\tau$ (resp. $T_{\Ord,\tau}$) is a constant that depends on $\tau$ (resp. $\Ord$ and $\tau$), $c_\tau=\frac{1}{1-\tau}$, $c'_\tau=\frac{-\ln{(1-\tau)}}{(1/2)-\tau}.$ }
+    \label{tab:recapatk}
+    \setlength{\tabcolsep}{7pt}
+    \begin{tabular}{lllllc}
+        Attack                & Reference                          & Time, $\bigO(\cdot)$                    & Traces, $\bigO(\cdot)$ \\
+        \midrule
+        DCA$_\tau$            & \cite{CHES:BHMT16}                 & $\W k_\tau |\K|$                        & $k_\tau$               \\
+        LDA                   & \cite{cryptoeprint:GPRW,TCHES:ChaUdo24} & $\W^{\omega}+|\K|\W$                    & $\W$                   \\
+        HODCA$_{\Ord,\tau}$   & \cite{COSADE:BRVW19}               & $\W^{\Ord}|\K|T_{\Ord,\tau}$            & $T_{\Ord,\tau}$        \\
+        HDDA$_d$              & \cite{JCEng:GPRW20,TCHES:ChaUdo24}      & $\W^{d\omega} +|\K|\W^{d}$              & $\W^d$                 \\
+        WBLPN$_\tau$          & \cite{CHES:ChaUdo23}               & $\W^{\omega-1}|\K| c_\tau' c_\tau^{\W}$ & $\W c_d'$              \\
+        FLDA                  & \cite{TCHES:ChaUdo24}                   & $\W^{\omega+1}+|\K|\W^2$                & $2\W$                  \\
+        HOF$_\Ord$-LDA        & \cite{TCHES:ChaUdo24}                   & $\W^{\omega+\Ord} + |\K|\W^{\Ord+1}$    & $2^\Ord\W$             \\
+        %HOF$_\Ord$-DCA$_\tau$ & \cite{TCHES:ChaUdo24}                   & $\W^{\Ord+1}|\K|T_{\Ord,\tau}$        & $2^\Ord T_{\Ord,\tau}$        
+    \end{tabular}
+    \vspace{1em}
+\end{table}
+
+\subsection{Masking schemes}
+\label{subsec:maskingschemes}
+
+\paragraph{ISW masking scheme} A well-known solution against correlation attacks has been proposed in \cite{C:IshSahWag03} for the grey-box context: replacing every bit variable $v$ by $\ell$ random shares $(x_1,\cdots,x_\ell)$, such that $v=\bigoplus^\ell_{i=1} x_i$. That way, each node vector corresponding to the shares does not correlate with any selection vectors.
+
+While the \textsc{xor} gadget consists of \textsc{xor}ing the shares coordinate-wise ($z_i=x_i\oplus y_i$ for $i\in(1,\cdots,\ell)$), the \textsc{and} gadget is more complex: an SNI version of it is given in \autoref{alg:SecMult}, taken from \cite{CCS:BBDFGS16}.
+
+\begin{algorithm}[htb]
+    \caption{SecMult}
+    \label{alg:SecMult}
+    \textbf{Inputs:}\\
+    \hspace*{0.3cm} \bull $(x_1,\cdots, x_{\ell})$  s.t. $\bigoplus^\ell_{i=1}x_i=x$\\
+    \hspace*{0.3cm} \bull $(y_1,\cdots, y_{\ell})$  s.t. $\bigoplus^\ell_{i=1}y_i=y$\\
+    \hspace*{0.3cm} \bull $\frac{(\ell-1)\ell}{2}$ fresh random bits\\
+    \textbf{Output:} $(z_1,\cdots,z_{\ell})$  s.t. $\bigoplus^\ell_{i=1}z_i=x\cdot y$\\
+    \begin{algorithmic}[1]
+        \For{$i\in(1,\cdots,\ell)$}
+            \State$z_i\gets x_i\cdot y_i$
+        \EndFor
+        \For{$i\in(1,\cdots,\ell)$}
+            \For{$j\in((i+1),\cdots,\ell)$}
+                \State $r\gets \$$
+                \State $z_i\gets z_i\oplus r$
+                \State $z_j\gets z_j\oplus\left((r\oplus (x_i\cdot y_j))\oplus(x_j\cdot y_i)\right)$
+                
+                % \State $t\gets x_i\cdot y_j$
+                % \State $r\gets r\oplus t$
+                % \State $t\gets x_j\cdot y_i$
+                % \State $r\gets r\oplus t$
+                % \State $z_j \gets z_j\oplus r$
+            \EndFor
+        \EndFor
+        \State\Return{$z$}
+    \end{algorithmic}
+\end{algorithm}
+
+This \textsc{and} gadget, SecMult, can be represented by a matrix storing intermediate computations in its cells, and yielding \textsc{xor} of each of its rows as a share of the result.
+
+\begin{example}
+     Let us give an example of ISW's \textsc{xor} gadget for $\ell=3$. We receive $(x_1,x_2,x_3)$ and $(y_1,y_2,y_3)$ such that $x_1\oplus x_2\oplus x_3=x$ and $y_1\oplus y_2\oplus y_3=y$, and we want to compute $(z_1,z_2,z_3)$ such that $z_1\oplus z_2\oplus z_3=x\cdot y$. We have:
+    \begin{align}
+        x\cdot y=(x_1\oplus x_2\oplus x_3)&\cdot(y_1\oplus y_2\oplus y_3)=\nonumber\\
+                                 &x_1\cdot y_1 \\
+                         \oplus\;&x_2\cdot y_1 \oplus x_2\cdot y_2 \oplus x_1\cdot y_2 \\
+                         \oplus\;&x_3\cdot y_1 \oplus x_3\cdot y_2 \oplus x_3\cdot y_3 \oplus x_2\cdot y_3 \oplus x_1\cdot y_3
+    \end{align}
+    Here, the first line \textbf{(1)} of the equation will correspond to the first line of the matrix, the second \textbf{(2)} to the second, and the third \textbf{(3)} to the third. To ensure SNI security of the gadget (\cf \autoref{sec:securityanalysis}, \cite{CCS:BBDFGS16}), $\frac{(\ell-1)\ell}{2}=3$ fresh random bits ($r_{1,2}, r_{1,3}, r_{2,3}$) are involved, as explained in \autoref{alg:SecMult}, which gives the following matrix:
+    $$
+    \label{eq:secmult}
+    \bordermatrix{
+                              & & & &\cr
+        z_1\gets & x_1\cdot y_1 & r_{1,2} & r_{1,3} \cr
+        z_2\gets & x_2\cdot y_1 \oplus r_{1,2} \oplus x_1\cdot y_2 & x_2\cdot y_2 & r_{2,3} \cr
+        z_3\gets & x_1\cdot y_3 \oplus r_{1,3} \oplus x_3\cdot y_1 & x_2\cdot y_3 \oplus r_{2,3} \oplus x_3\cdot y_2 & x_3\cdot y_3 \cr
+                }
+    $$
+    Now, each $z_i, i\in(1,2,3)$, gets the \textsc{xor} of the elements of the $i^{th}$ line of the matrix. We can observe that $z_1\oplus z_2\oplus z_3$ contains every element of the previous equation, and two occurrences of each fresh randomness, which cancel out and are, therefore, equal to $x\cdot y$.
+\end{example}
+
+\paragraph{BU masking scheme} To thwart the Linear Decoding Analysis (LDA) attack that breaks ISW, a nonlinear masking scheme was proposed in \cite{AC:BirUdo18}, achieving algebraic security. This masking scheme shares every bit variable $v$ by three shares $x_1,x_2,x_3$ such that $v=x_1\oplus x_2\cdot x_3$. However, contrary to ISW, this scheme would not resist correlation attacks as $x_1$ correlates with $v$. However, the authors hypothesized that, once combined with a correlation-resistant scheme such as the ISW masking scheme, the resulting circuit would resist both correlation and algebraic attacks; no formal claim or study was done since then.
+
+\paragraph{SEL masking scheme} A first masking scheme that resists both algebraic and correlation attacks was proposed in \cite{TCHES:SekEisLis21}, which features a decoding function: $v=\bigoplus_{i=1}^\ell x_i\oplus \prod_{i=1}^d \tilde{x}_i$. The $x_i$ are the linear shares and bring correlation resistance as for the ISW masking scheme, forcing HODCA to order $\ell$, while the $\tilde{x}_i$ bring algebraic resistance as for the BU masking scheme, forcing HDDA to be of degree $d$. Since these two attacks are exponential in their order/degree, this masking scheme was enough to thwart them if $\ell$ and $d$ were chosen big enough. However, it was later shown that filtering attacks \cite{TCHES:ChaUdo24} could break it in quartic time.
+
+
+\subsection{The Dummy Shuffling countermeasure}
+\label{subsec:dummyshuffling}
+
+In \cite{EC:BirUdo21}, the authors showed that the shuffling methodology used to increase measurement noise in the grey-box model (\cf\cite{ACNS:HerOswMan06,AC:VMKS12}) could be adapted in the white-box model to prevent algebraic attacks, by creating $s$ exact copies of the implementation to protect, called \textit{slots}.
+%
+%In the grey-box model, shuffling is a methodology used to increase measurement noise (\cf\cite{ACNS:HerOswMan06,AC:VMKS12}). In \cite{EC:BirUdo21} a countermeasure different from masking schemes to prevent algebraic attacks was proposed, which creates $s$ exact copies of the implementation to protect, called \textit{slots}.
+%
+At each execution, one of the slots is chosen at random to perform the real computation (the \textit{main slot}) and is given the real input, while the $s-1$ others are given random inputs (\textit{the dummy slots}). The shuffling \textit{flags} are derived pseudorandomly from the input to choose which slot will be the main. For $s$ slots, every bit input is passed through the input-shuffling function with $s-1$ random bits of the dummy slots, which permutes them given the flags. Each slot then computes the function on its input, resulting in $s$ outputs. Finally, the $s$ output bits are passed through the output-selection function to recover the main slot output, which unshuffles them according to the shuffling flags.
+
+\begin{definition}
+\label{def:DSdecodeshuffleunshuffle}
+    Let $f$ be the flags of a Dummy Shuffling implementation, and $L$ a list of $n>1$ elements:
+    \begin{itemize}[itemsep=.1em]
+        \item We define a function that shuffles deterministically a list $L$ of $n>1$ elements according to the flags $f$ by $\text{Shuffle}_f(L)$.
+        \item Similarly, we define a function that unshuffles a list $L$ of $n>1$ elements by $\text{Unshuffle}_f(L)$.
+        \item We have $\text{Shuffle}_f\circ\text{Unshuffle}_f(L)=\text{Unshuffle}_f\circ\text{Shuffle}_f(L)=L$.
+        \item We denote the function that returns the element of the main slot of a shuffled list $L$ by $\text{DecodeDS}_f(L)$.
+    \end{itemize}
+\end{definition}
+
+\begin{definition}
+    \label{def:ShuffledRandomVector}
+    We denote a vector $r$ of $s$ elements with the main slot equal to $0$ and the dummy slot being fresh randomness by a \textit{shuffled random vector}. We write: $r\gets$ shuffled random vector.
+\end{definition}
+A shuffled random vector is simply generated by computing $r=\text{Shuffle}_f((0,\$\cdots\$))$. For each \textsc{and} gate, a \textit{shuffled random vector} is created and \textsc{xor}ed to refresh them to ensure algebraic security. The Dummy Shuffling Refresh function is depicted in \autoref{alg:DSrefresh}, given the flags $f$.
+
+\begin{algorithm}
+    \caption{Dummy Shuffling Refresh gadget}
+    \label{alg:DSrefresh}
+    \textbf{Inputs:}\\
+    \hspace*{0.3cm} \bull$(x_1,\cdots, x_{\ell})$ s.t. $\texttt{DecodeDS}_f(x_1,\cdots, x_{\ell})=x_1$\\
+    \hspace*{0.3cm} \bull $s-1$ fresh randomness for the shuffled random vector\\
+    \hspace*{0.3cm} \bull the flags $f$\\
+    \textbf{Output:} $(\Tilde{x}_1,\cdots, \Tilde{x}_{\ell})$ s.t. $\texttt{DecodeDS}_f(\Tilde{x}_1,\cdots, \Tilde{x}_{\ell})=x_1$
+    \begin{algorithmic}[1]
+        \State $S\gets$ shuffled random vector
+        \State $(\Tilde{x}_1,\cdots, \Tilde{x}_{\ell})\gets(x_1\oplus S_1,\cdots, x_{\ell}\oplus S_\ell)$
+        \State\Return{$(\Tilde{x}_1,\cdots, \Tilde{x}_{\ell})$}
+    \end{algorithmic}
+\end{algorithm}
+
+A Dummy Shuffling implementation is performed over three main phases:
+
+\paragraph{Input-encoding phase:} This first phase of the implementation derives the flags $f$ randomly from the input, uses them to generate every shuffled random vector required during the second phase, and encodes every input of the algorithm, which creates $s$ inputs over the $s$ slots, with one of them being the main one and remaining unmodified, while the others are randomly generated.
+
+\paragraph{Evaluation phase:} The second phase evaluates every copy of the algorithm for its input. Only the algorithm located in the main slot performs the real computations. The refresh gadget after every \textsc{and} gate takes its shuffled random vector from the first phase and adds it to the gate's output.
+
+\paragraph{Output-selection phase:} This last phase concludes the implementation by getting every output of the $s$ slots and applying the Unshuffle function with the flags to recover the output of the main slot. The other random outputs of the dummy slots are dismissed.\\
+
+The authors prove that Dummy Shuffling with refreshes achieves algebraic security for the evaluation phase. Currently, Dummy Shuffling is the only solution proven algebraically resistant to any degree, simply by increasing the number of slots, while the SEL masking scheme only has (debatably, see \cite{Funk24}) an algebraic proof up to the third degree.
+
+Unlike the ISW masking scheme, instead of having $\ell$ node vectors \textsc{xor}ing to one of the selection vectors, in that case, $s$ vectors equal to one of the selection vectors for an unknown subset of traces. However, this scheme alone is weak to correlation attacks, so the authors suggested that it should be combined with the ISW masking scheme, yet did not provide any details on how exactly it should be done and what security it would achieve.
+
+\paragraph{Conclusion} To summarize, \autoref{tab:recapdef} presents all available countermeasures and the best-known attacks against them.
+% \begin{table}[htbp]
+%     \centering
+%     \caption{Different available white-box countermeasures with their gate overhead for a single \textsc{xor} and \textsc{and} operations, along with the lowest time complexity white-box attack known to thwart them. $\omega$ is the matrix multiplication exponent, $|\K|$ is the number of selection vectors (4096 for the AES), and $c_{\mathcal{N},\tau}$ and $C_{\mathcal{N},\tau}$ are the numbers of traces to make the probability to have a false positive negligible.
+%     %Dummy Shuffling \textsc{xor} and \textsc{and} gate costs are only given for the evaluation phase.
+%     }
+%     \label{tab:recapdef}
+%     \setlength{\tabcolsep}{6pt}
+%     \begin{tabular}{llllll}
+%         Scheme         & Reference         & \textsc{Xor} cost& \textsc{And} cost & Best attack      & Time $\bigO(\cdot)$  \\
+%         \midrule
+%         ISW$_\ell$     & \cite{C:IshSahWag03}     & $\ell$   & $3\ell^2-2\ell$    & LDA              & $\W^\omega+\W|\K|$ \\
+%         BU             & \cite{AC:BirUdo18}       & $29$     & $39$               & DCA$_{1/4}$      & $\W c_{1/4}|\K|$            \\
+%         DS$_s$         & \cite{EC:BirUdo21}       & $s+1$    & $6s+2$             & DCA$_{(s-1)/2s}$ & $\W c_{(s-1)/2s}|\K|$       \\
+%         %DS$_s$         & \cite{EC:BirUdo21}       & $s+1$    & $2s+2$             & DCA$_{(s-1)/2s}$ & $k_{(s-1)/2s}$       \\
+%         SEL$_{\ell,2}$ & \cite{TCHES:SekEisLis21} & $\ell+4$ & $2\ell^2+5\ell-1$  & FLDA             & $\W^{\omega+1}+|\K|\W^2$ \\
+%         SEL$_{\ell,3}$ & \cite{TCHES:SekEisLis21} & $\ell+9$ & $2\ell^2+15\ell-2$ & FLDA             & $\W^{\omega+1}+|\K|\W^2$ \\
+
+%         DS$\circ$ISW$_{\ell,s}$ & \autoref{sec:ISWoDSDSoISW} & $s(2\ell^2-2\ell)+\ell s$ & $(6s-4)(\ell^2-\ell)$ & HOF$_{\ell-1}$-LDA & $\W^{s-1+\omega} + |\K|\W^{s-1}$\\
+        
+%         \multirow{2}{*}{ISW$\circ$DS$_{\ell,s}$} & \multirow{2}{*}{\autoref{sec:ISWoDSDSoISW}} & \multirow{2}{*}{$(6s-4)(2\ell^2-2\ell)+ \ell s$} & \multirow{2}{*}{$(6s-4)(\ell^2-\ell)$} & HDDA$_s$ & $\W^{d\omega} +|\K|\W^{d}$ \\
+%         & & & & HODCA$_{\ell}$ & $|\mathcal{K}|C_{\mathcal{N},(s-1)/2s}\mathcal{W}^{\ell}$ \\
+
+%         \multirow{2}{*}{S5$_{\ell,s}$} & \multirow{2}{*}{\autoref{sec:S5}} & \multirow{2}{*}{$\ell(3\ell-2)+s(\ell^2+3\ell+11)-1$} & \multirow{2}{*}{$\ell+s-1$} & HOF$_s$-LDA & $\mathcal{W}^{\omega+s} + |\mathcal{K}|\mathcal{W}^{s}$  \\
+%         & & & & HODCA$_\ell$ & $|\mathcal{K}|C_{\mathcal{N},(s-1)/2s}\mathcal{W}^{\ell}$
+%     \end{tabular}
+% \end{table}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Different available white-box countermeasures with their gate overhead in $\bigO(\cdot)$ for a single \textsc{xor} and \textsc{and} operations, along with the lowest time complexity white-box attack known to thwart them. $\omega$ is the matrix multiplication exponent, $|\K|$ is the number of selection vectors (4096 for the AES), and $c_{\mathcal{N},\tau}$ and $C_{\mathcal{N},\tau}$ are the numbers of traces to make the probability to have a false positive negligible.
+    %Dummy Shuffling \textsc{xor} and \textsc{and} gate costs are only given for the evaluation phase.
+    }
+    \label{tab:recapdef}
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{llllll}
+        Scheme         & Reference                & \textsc{Xor} & \textsc{And} & Best attack      & Time $\bigO(\cdot)$  \\
+        \midrule
+        ISW$_\ell$     & \cite{C:IshSahWag03}     & $\ell$       & $3\ell^2$    & LDA              & $\W^\omega+\W|\K|$ \\
+        BU             & \cite{AC:BirUdo18}       & $29$         & $39$         & DCA$_{1/4}$      & $\W c_{1/4}|\K|$            \\
+        DS$_s$         & \cite{EC:BirUdo21}       & $s$          & $6s$         & DCA$_{(s-1)/2s}$ & $\W c_{(s-1)/2s}|\K|$       \\
+        %DS$_s$         & \cite{EC:BirUdo21}       & $s+1$    & $2s+2$             & DCA$_{(s-1)/2s}$ & $k_{(s-1)/2s}$       \\
+        SEL$_{\ell,2}$ & \cite{TCHES:SekEisLis21} & $\ell$       & $2\ell^2$    & FLDA             & $\W^{\omega+1}+|\K|\W^2$ \\
+        SEL$_{\ell,3}$ & \cite{TCHES:SekEisLis21} & $\ell$       & $2\ell^2$    & FLDA             & $\W^{\omega+1}+|\K|\W^2$ \\
+
+        DS$\circ$ISW$_{\ell,s}$ & \autoref{sec:ISWoDSDSoISW} & $2s\ell^2$ & $6s\ell^2$ & HOF$_{\ell-1}$-LDA & $\W^{s-1+\omega} + |\K|\W^{s-1}$\vspace{.2em}\\
+        
+        
+        \multirow{2}{*}{ISW$\circ$DS$_{\ell,s}$} & \multirow{2}{*}{\autoref{sec:ISWoDSDSoISW}} & \multirow{2}{*}{$12s\ell^2$} & \multirow{2}{*}{$6s\ell^2$} & HDDA$_s$ & $\W^{s\omega} +|\K|\W^{s}$ \\
+        & & & & HODCA$_{\ell}$ & $|\mathcal{K}|C_{\mathcal{N},(s-1)/2s}\mathcal{W}^{\ell}$ \vspace{.2em}\\
+
+
+        \multirow{2}{*}{S5$_{\ell,s}$} & \multirow{2}{*}{\autoref{sec:S5}} & \multirow{2}{*}{$\ell+s$} & \multirow{2}{*}{$s\ell^2$} & HOF$_s$-LDA & $\mathcal{W}^{\omega+s} + |\mathcal{K}|\mathcal{W}^{s}$  \\
+        & & & & HODCA$_\ell$ & $|\mathcal{K}|C_{\mathcal{N},(s-1)/2s}\mathcal{W}^{\ell}$
+    \end{tabular}
+\end{table}
+
+Since \cite{TCHES:ChaUdo24}, at best, a countermeasure such as SEL$_{3,2}$ can force an attack to have quartic complexity, which, in practice, results in very efficient attacks that take little time to recover the entire key. Therefore, we will propose in the next sections countermeasures with scalable parameters, which, to the best of our knowledge, can only be broken by attacks with exponential complexity in these parameters.
+
+\section{Combining countermeasures}
+\label{sec:ISWoDSDSoISW}
+
+The idea suggested in \cite{AC:BirUdo18,EC:BirUdo21,TCHES:ChaUdo24,AC:ChaUdo25} was to combine two countermeasures to prevent algebraic and correlation attacks. While it is clear that ISW is a good candidate for avoiding correlation attacks, there are two solutions to prevent algebraic attacks. The first approach is to use a nonlinear masking scheme based on high-degree monomials, such as BU or SEL$_{1,d}$. The second approach is Dummy Shuffling.
+
+\paragraph{Combining ISW with BU or SEL} We decided not to focus on the high-degree monomial-based masking schemes, as none of them can achieve algebraic security of arbitrary order. In \cite{TCHES:SekEisLis21}, the authors brought algebraic security up to degree three, which is weak to HDDA of degree three (in time complexity $O(\W^{3\omega-1} +|\K|\W^{3})$). Furthermore, the noise rate of such schemes decreases as the degree increases, which is a vulnerability highlighted by \cite{CHES:ChaUdo23}. Moreover, to avoid the filtering attacks presented in \cite{TCHES:ChaUdo24}, we would need to have multiple nonlinear monomials, which might result in a heavy countermeasure. Lastly, \cite{Funk24} reveals a flaw in their security proof regarding linear algebra attacks. Therefore, we focused on combinations of ISW with Dummy Shuffling.
+
+%On the other hand, it is possible to accomplish any algebraic security order using Dummy Shuffling at a reasonable cost.
+
+% \begin{remark}
+%     The composition order also matters for ISW and a high-degree monomials-based masking scheme. Indeed, given a circuit C, $\text{ISW}_\ell(C)$ will transform a bit variable $v$ in $v=x_1\oplus\cdots\oplus x_\ell$, then, by applying a nonlinear masking scheme such as $\text{SEL}_{1,3}$, $v$ has decoding function $v=(x_{1,1}\oplus x_{1,2}\cdot x_{1,3}\cdot x_{1,4})\oplus\cdots\oplus(x_{\ell,1}\oplus x_{\ell,2}\cdot x_{\ell,3}\cdot x_{\ell,4})$, which has a noise rate $\tau=1-\left(\frac{7}{8}\right)^3$.
+    
+%     Doing the opposite and applying $\text{SEL}_{1,d}$ first will transform $v$ into $v=x_1\oplus x_2\cdot x_3\cdot x_4$. Applying $\text{ISW}_\ell$ transforms the decoding function into $v=(x_{1,1}\oplus\cdots\oplus x_{1,\ell})\oplus(x_{2,1}\oplus\cdots\oplus x_{2,\ell})\cdot(x_{3,1}\oplus\cdots\oplus x_{3,\ell})\cdot(x_{4,1}\oplus\cdots\oplus x_{4,\ell})$, which has a noise rate $\tau=1-\frac{7}{8}$, which is closer to $\frac{1}{2}$ and therefore better to prevent correlation attacks.
+% \end{remark}
+
+\subsection{ISW then Dummy Shuffling}
+
+A first method to combine these two countermeasures would be to apply one on a circuit $C'\gets \text{ISW}(C)$, then the second one $C''\gets \text{DS}(C')$. We will denote the transformation that applies ISW and then Dummy Shuffling to a circuit by $\text{DS}\circ\text{ISW}$. Analogously, we denote the transformation that applies Dummy Shuffling and then ISW to a circuit by $\text{ISW}\circ\text{DS}$. Interestingly, the order in which the two countermeasures are applied matters.
+
+Applying the ISW masking scheme with $\ell$ linear shares replaces every bitwise gate in the original circuit $C$ with gadgets and every bit variable with $\ell$ shares. Applying Dummy Shuffling with $s$ slots to this modified circuit $\text{ISW}(C)$ duplicates it $s$ times, then generates the input-shuffling phase, the output-selection phase, and \textsc{xor}s shuffled random vectors to every \textsc{and} gate constituting the ISW \textsc{and} gadgets. The construction is illustrated in \autoref{fig:isw-then-ds}.
+
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\columnwidth]{Pictures/DSoISW.png}
+\caption{Applying ISW and then Dummy Shuffling.}
+\label{fig:isw-then-ds}
+\end{figure}
+% \begin{center}
+%     \includegraphics[width=0.9\columnwidth]{Pictures/DSoISW.png}
+% \end{center}
+
+%Therefore, given the flags $f$, a bit variable $v$ will be replaced by:
+For such a scheme and given the flags $f$, a bit variable $v$ will be shared of $s\ell$ shares $x_{i,j}, i\in(1,\cdots,\ell), j\in(1,\cdots,s)$, such that:
+\begin{align*}
+    v&=\text{Unshuffle}_f\left((x_{1,1}\oplus\cdots\oplus x_{\ell,1}),\cdots,(x_{1,s}\oplus\cdots\oplus x_{\ell,s})\right)\\
+    &=\text{Unshuffle}_f(x_{1,1},\cdots,x_{1,s})\oplus\cdots\oplus\text{Unshuffle}_f(x_{\ell,1},\cdots,x_{\ell,s})
+\end{align*}
+
+\paragraph{Correlation analysis} In this case, determining the noise rate of the implementation would not provide information on how to perform the most efficient HODCA attack, as the noise rate would be computed using an algebraic function involving the $s\ell$ shares, resulting in a corresponding HODCA of order $s\ell$.
+
+Instead, we propose an order-$\ell$ HODCA attack that consists of \textsc{xor}ing the shares $(x_{1,1}\oplus\cdots\oplus x_{\ell,1})$.
+%AU:redundant:
+%which would result on an order $\ell$ HODCA. 
+This \textsc{xor} result matches the decoding function when the main slot corresponds to the \textsc{xor}ed shares, which happens with probability $\frac{1}{s}$. Still, also when the main slot does not correspond, but the random value that the \textsc{xor}ing function takes is correct, which happens with probability $\frac{s-1}{s}\cdot\frac{1}{2}$. Therefore, the two function mismatches with probability $p=\frac{s-1}{2s}$, resulting in an HODCA attack of order $\ell$ and noise $p$.
+%Let us determine how often the \textsc{xor} of all the shares $\{x_{1,1}\oplus\cdots\oplus x_{\ell,1}\}$ of one slot would be equal to the original variable $v$. Each of the other $\{x_{1,i}\oplus\cdots\oplus x_{\ell,i}\}, i\in\{2,\cdots,s\}$ are equal to the main slot with probability $\frac{1}{s}$, and takes random value with probability $\frac{s-1}{2s}$. Thus, an error occurs with probability $p=1-(1-\frac{s-1}{2s})^s$.
+
+%Thus, the noise to perform HODCA is $p$, different from $\frac{1}{2}$, so some node vectors will correlate with some selection vectors. HODCA$_{\ell,p}$ can break $\text{DS}\circ\text{ISW}$, which has a time complexity of $\W^\ell\cdot T_{\ell,p}$ with $T_{\ell,p}$ the number of traces required to perform the attack.
+
+\paragraph{Algebraic analysis} In \cite{EC:BirUdo21}, the authors showed that Dummy Shuffling resists HDDA of degree matching the number of dummy slots, here $s-1$. Since ISW does not bring any algebraic resistance, HDDA of degree $d=s$ can break $\text{DS}\circ\text{ISW}$, which has a time complexity of $\W^{d\omega} +|\K|\W^{d}$. 
+
+\paragraph{Filtering analysis} It is possible to find a better complexity that solely depends on $s$, by performing a Higher-Order Filtering attack. Indeed, \cite{TCHES:ChaUdo24} proposed an algorithm to filter multiple nodes simultaneously, allowing any node vector to be fixed to a desired value.
+
+With $\text{DS}\circ\text{ISW}$, every \textsc{xor} gate is refreshed using \autoref{alg:DSrefresh}, which will \textsc{xor} random values to the dummy slots, and a zero to the main slot. Even if the main slot is unknown, we know it is not located where these random values from the refresh are equal to one. So, using Higher-Order filtering of order $s-1$, we can choose the subset of traces where the node vectors corresponding to these shuffled random values equal one.
+
+For this filtered subset of traces where this condition holds, we can ensure that the last random value left free of constraints will always be equal to zero, hence fixing the main slot to a single slot. Now that the main slot is always the same, we have removed the Dummy Shuffling algebraic security, making $\text{DS}\circ\text{ISW}$ weak to an LDA attack. Performing the HOF$_{s-1}$-LDA attack has a time complexity in $\W^{s-1+\omega} + |\K|\W^{s-1}$, which is better than HDDA of degree $d=s$.
+
+\medskip
+\paragraph{Lambda security} To help compare countermeasures against all the attacks, we introduce the security parameter $\lambda$. From this definition, we can write the countermeasure's parameters as a function of $\lambda$, for it to be $\lambda$ secure.
+\begin{definition}
+    \label{def:securityparameter}
+    We say that a countermeasure achieves $\lambda$-security if no non-invasive local attack with time complexity in $o(\W^\lambda)$ can break it with non-negligible probability, considering a single selection vector ($|\K|=1$).
+    %under the supposition that the selection vector set $\K$ is reduced to one selection vector: $|\K|=1$.
+\end{definition}
+The two main threats of DS$_s\circ$ISW$_\ell$ are HODCA$_\ell$ and HOF$_{\ell-1}$-LDA, with complexities $\bigO(\mathcal{W}^{\ell})$ and $\bigO(\mathcal{W}^{\omega+s})$, respectively (with $|\K|=1)$. Therefore, to achieve $\lambda$-security, we need to have parameters $\ell\geq\lambda$ and $s\geq\lambda-\omega\approx\lambda-3$ (with $s>0$).
+
+
+\subsection{Dummy Shuffling then ISW}
+
+By applying Dummy Shuffling first, we duplicate the entire circuit $C$ onto $s$ slots, add the input-shuffling and output-selection phases, and \textsc{xor}s shuffled random vectors to all the \textsc{and} gates. Now, we apply ISW to this modified circuit $DS(C)$ and replace every \textsc{xor} and \textsc{and} gate with \textsc{xor} and \textsc{and} gadgets, and every variable with $\ell$ shares. Contrary to $\text{DS}\circ\text{ISW}$, we can observe that the input-shuffling and output-selection phases are here protected by ISW, adding a new layer of obfuscation. The construction is illustrated in \autoref{fig:ds-then-isw}.
+% \begin{center}
+% \includegraphics[width=0.9\columnwidth]{Pictures/ISWoDS.png}
+% \end{center}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\columnwidth]{Pictures/ISWoDS.png}
+\caption{Applying Dummy Shuffling and then ISW.}
+\label{fig:ds-then-isw}
+\end{figure}
+
+\paragraph{Security analysis} Since $\text{ISW}\circ\text{DS}$ has the same decoding function as $\text{DS}\circ\text{ISW}$, we can also perform the same HODCA$_{\ell,p}$ and HDDA$_{s}$ attacks. However, the shuffled random vectors of Dummy Shuffling are shared here, forcing the previous Higher-Order Filtering LDA attack presented against $\text{DS}\circ\text{ISW}$ to be of order $\ell s -1$, and therefore impractical.
+
+
+\paragraph{Implementation size} Surprisingly, for the same parameters $\ell$ and $s$, $\text{ISW}\circ\text{DS}$ has a different implementation size than $\text{DS}\circ\text{ISW}$, as shown experimentally in \autoref{tab:comparisonISWoDSandDSoISW}. Indeed, ISW and Dummy Shuffling have different costs of transforming an \textsc{and} and a \textsc{xor} gate. Since transforming an \textsc{and} gate creates new \textsc{xor} and \textsc{and} gates, applying them in a different order changes the overall size of the implementation.
+
+%\afterpage{
+\begin{table}[htbp]
+    \centering
+    \setlength{\tabcolsep}{4pt}
+    %ISWoDS
+    \begin{tabular}{l|lllllll}
+        \multicolumn{7}{c}{ISW$_\ell\circ$DS$_s$}\\
+        \backslashbox{$l$}{$s$} & 2 & 3 & 4 & 5 & 6 & 7\\
+        \midrule
+        2 & 0.2 & 1.0 & 1.2 & 1.6  & 2.1  & 2.5 \\
+        3 & 0.7 & 1.7 & 2.1 & 2.8  & 3.5  & 4.2 \\
+        4 & 1.1 & 2.7 & 3.2 & 4.2  & 5.3  & 6.3 \\
+        5 & 1.6 & 3.7 & 4.5 & 6.0  & 7.5  & 8.9 \\
+        6 & 2.1 & 5.0 & 6.0 & 8.0  & 10.0 & 12.0 \\
+        7 & 2.7 & 6.5 & 7.8 & 10.4 & 12.9 & 15.5 \\
+    \end{tabular}
+    \quad
+    %DSoISW
+    \begin{tabular}{l|lllllll}
+        \multicolumn{7}{c}{DS$_s\circ$ISW$_\ell$}\\
+        \backslashbox{$l$}{$s$} & 2 & 3 & 4 & 5 & 6 & 7\\
+        \midrule
+        2 & 0.4 & 1.0 & 1.3 & 1.8 & 2.2 & 2.7 \\
+        3 & 0.9 & 1.7 & 2.1 & 2.9 & 3.7 & 4.5 \\
+        4 & 1.3 & 2.4 & 3.1 & 4.3 & 5.6 & 6.8 \\
+        5 & 1.9 & 3.3 & 4.2 & 6.0 & 7.7 & 9.5 \\
+        6 & 2.5 & 4.3 & 5.5 & 7.9 & 10.3 & 12.7 \\
+        7 & 3.2 & 5.4 & 7.0 & 10.1 & 13.2 & 16.3 \\
+    \end{tabular}
+    \caption{Comparison of the implementation size (in millions of gates) between ISW$_\ell\circ$DS$_s$ and DS$_s\circ$ISW$_\ell$ applied to a 10-round AES (31k gates), using the implementation given in the \texttt{wboxkit} tool\protect\footnotemark.
+    \label{tab:comparisonISWoDSandDSoISW}
+    }
+\end{table}
+\footnotetext{See \url{https://github.com/hellman/wboxkit}.}
+%}
+\begin{theorem}
+\label{theo:sizeISWoDSandDSoISW}
+    Let $C$ be a circuit constituted of $n_\oplus$ \textsc{xor} gates and $n_\wedge$ \textsc{and} gates.
+    \begin{itemize}
+        \item $\text{DS}_s\circ\text{ISW}_\ell(C)$ has an overhead of $(6s-4)(\ell^2-\ell)n_\wedge$ \textsc{and} gates,\\
+        and $s(2\ell^2-2\ell)n_\wedge+\ell sn_\oplus$ \textsc{xor} gates.
+        \item $\text{ISW}_\ell\circ\text{DS}_s(C)$ has an overhead of $(6s-4)(\ell^2-\ell)n_\wedge$ \textsc{and} gates,\\
+        and $(6s-4)(2\ell^2-2\ell)n_\wedge+ \ell sn_\oplus$ \textsc{xor} gates.
+    \end{itemize}
+\end{theorem}
+
+\begin{proof}
+    ISW$_\ell$ transforms one \textsc{and} gate into $\ell^2-\ell$ \textsc{and} gates and $2\ell^2-2\ell$ \textsc{xor} gates, and transforms one \textsc{xor} gate into $\ell$ \textsc{xor} gates. For the whole implementation (input-encoding, evaluation, and output-selection phases) Dummy Shuffling transforms one \textsc{and} gate into $6s-4$ \textsc{and} gates, and transforms one \textsc{xor} gates into $s$ \textsc{xor} gates \cite{EC:BirUdo21}.
+
+    Let us begin by $\text{DS}_s\circ\text{ISW}_\ell(C)$: given a circuit $C$ made of $n_\wedge$ \textsc{and} gates and $n_\oplus$ \textsc{xor} gates, $\text{ISW}_\ell(C)$ will have $(\ell^2-\ell)n_\wedge$ \textsc{and} gates and $(2\ell^2-2\ell)n_\wedge+\ell n_\oplus$ \textsc{xor} gates. Finally, $\text{DS}_s\circ\text{ISW}_\ell(C)$ will have a total of $(6s-4)(\ell^2-\ell)n_\wedge$ \textsc{and} gates, and $s\left((2\ell^2-2\ell)n_\wedge+\ell n_\oplus\right)$ \textsc{xor} gates.
+    
+    Likewise, for $\text{ISW}_\ell\circ\text{DS}_s(C)$ and for the same circuit C with $n_\wedge$ \textsc{and} gates and $n_\oplus$ \textsc{xor} gates, $\text{DS}_s(C)$ will have $(6s-4)n_\wedge$ \textsc{and} gates and $sn_\oplus$ \textsc{xor} gates. Finally, $\text{ISW}_\ell\circ\text{DS}_s(C)$ will have $(6s-4)(\ell^2-\ell)n_\wedge$ \textsc{and} gates and $\ell sn_\oplus+(6s-4)(2\ell^2-2\ell)n_\wedge$ \textsc{xor} gates.
+\end{proof}
+
+\FloatBarrier
+%S5
+% \begin{table}[]
+%     \begin{tabular}{l|lllllll}
+%         \backslashbox{$l$}{$s$} & 2 & 3 & 4 & 5 & 6 & 7\\
+%         \midrule
+%         2 & 0.0 & 0.4 & 0.5 & 0.6 & 0.8 & 0.9 \\
+%         3 & 0.3 & 0.6 & 0.7 & 0.9 & 1.1 & 1.3 \\
+%         4 & 0.6 & 0.9 & 1.0 & 1.3 & 1.5 & 1.7 \\
+%         5 & 0.8 & 1.2 & 1.4 & 1.7 & 2.0 & 2.3 \\
+%         6 & 1.2 & 1.6 & 1.9 & 2.3 & 2.6 & 3.0 \\
+%         7 & 1.6 & 2.1 & 2.5 & 2.9 & 3.4 & 3.9 \\
+%     \end{tabular}
+% \end{table}
+
+In theory, both $\text{DS}_s\circ\text{ISW}_\ell(C)$ and $\text{ISW}_\ell\circ\text{DS}_s(C)$ have the same number of \textsc{and} gates, but they have different numbers of \textsc{xor} gates. More precisely, $\text{ISW}\circ\text{DS}$ has $(6-\frac{4}{s})$ times more \textsc{xor} gates. However, in practice, $\text{ISW}\circ\text{DS}$ has less than $\text{DS}\circ\text{ISW}$. This can be explained by the pseudorandom generator used in \texttt{wboxkit} not being included in the theoretical estimate, since applying a countermeasure after another also masks the PRNG of the first countermeasure and adds a new, second one.
+
+\paragraph{Lambda security} The two main threats of ISW$_\ell\circ$DS$_s$ are HODCA$_\ell$ and HDDA$_s$, of complexity $\bigO(\mathcal{W}^{\ell})$ and $\bigO(\mathcal{W}^{\omega s})$, respectively (with $|\K|=1)$. Following \autoref{def:securityparameter}, to achieve $\lambda$-security we need to have parameters $\ell\geq\lambda$ and $s\geq\lceil\frac{\lambda}{\omega}\rceil\approx\lceil\frac{\lambda}{3}\rceil$.
+
+The difference between ISW$_\ell\circ$DS$_s$ and DS$_s\circ$ISW$_\ell$ lies in the requirement of their respective parameter $s$. For instance, to achieve 10-security, $\text{DS}\circ\text{ISW}$ would need $\ell=10$ and $s=8$ while $\text{ISW}\circ\text{DS}$ would need $\ell=10$ and $s=4$, resulting in ISW$_\ell\circ$DS$_s$ being much lighter for equivalent security.
+
+\paragraph{Conclusion} In general, $\text{ISW}\circ\text{DS}$ has an equivalent implementation size to $\text{DS}\circ\text{ISW}$ given the same parameters $\ell$ and $s$, has the advantage of obfuscated input-shuffling and output-selection phases, resists the same correlation and algebraic attacks, and has better resistance against filtering attacks. Therefore, $\text{ISW}\circ\text{DS}$ is preferable to $\text{DS}\circ\text{ISW}$ in every regard.
+
+\section{Semi-Shuffled Secret Sharing Scheme: S5}
+\label{sec:S5}
+
+We propose S5, which, similarly to the SEL masking scheme \cite{TCHES:SekEisLis21}, proposes to replace a share of ISW with a nonlinear component, but here with Dummy Shuffling instead of a high-degree monomial.
+
+\subsection{S5 structure}
+\label{subsec:S5structure}
+
+S5$_{\ell,s}$ replaces every bit variable $x$ with $s+\ell-1$ shares $(x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s})$. The first $\ell-1$ shares $(x_1\cdots x_{\ell-1})$ represent the linear part of S5$_{\ell,s}$, and its last $s$ shares $(x_{\ell,1}\cdots x_{\ell,s})$ represent its nonlinear part.
+
+\paragraph{S5's nonlinear part:} The nonlinearity of S5 comes from a structure similar to Dummy Shuffling. Indeed, amongst the $s$ nonlinear shares, only one will carry meaningful information, \textit{the main slot}, while the others carry pseudo-random values, \textit{the dummy slots}. The position of the main slot is a static value derived pseudo-randomly from the input: for a given input, every masked bit variable will share a common main slot position amongst their nonlinear shares. As we will demonstrate later, this nonlinear part ensures S5's security against linear algebra attacks, such as HDDA.
+
+\paragraph{S5's linear part:} In contrast to Dummy Shuffling, the main slot contains only partial information about the masked variable. Indeed, similarly to ISW, each of the linear shares as well as the \textit{main slot} contains partial information about the masked bit variable, in a way that retrieving all but one share is not enough to obtain information. This linear part ensures resistance against correlation attacks, such as HODCA. The base variable information lies in every linear share location, as well as in the main slot location (per input).
+
+\paragraph{S5 phases:} To allow for the existence of the nonlinear part of S5, it follows a three-phase structure similar to the one depicted in \cite{EC:BirUdo21} for Dummy Shuffling :
+\begin{enumerate}
+    \item \textbf{Input-encoding phase:} This first phase of the implementation pseudo-randomly derives the \textit{flags} $f$ from the input, which help to determine the main slot location statically throughout the implementation. During that phase, the shuffled random vectors needed to refresh S5's nonlinear part are precomputed. Lastly, every input-bit variable is masked into shares.
+    \item \textbf{Evaluation phase:} The second phase evaluates the algorithm in a secure way, replacing every base \textsc{xor} and \textsc{and} gate with their respective gadgets, which operate with shares instead of their corresponding bit variables. The S5's \textsc{and} gadgets use the precomputed shuffled randomness of the first phase as well as fresh randomness to refresh the nonlinear shares to ensure security, as we will demonstrate in \autoref{sec:securityanalysis}.
+    \item \textbf{Output-selection phase:} This last phase concludes the implementation by unmasking every shared output, by retrieving the main slot of the nonlinear part using the flags $f$, and \textsc{xor}ing it with the other linear shares.
+\end{enumerate}
+
+\subsection{Input-encoding phase}
+\label{subsec:S5inputEncodingPhase}
+
+As explained in the following \autoref{sec:securityanalysis}, to achieve Strong Non-Interference and Algebraic Security, S5 needs to be refreshed, which consists of ensuring the random properties of the scheme by injecting fresh randomness without modifying the encoded values. All functions presented in this \autoref{subsec:S5inputEncodingPhase} are called \textit{only} in the input-encoding phase.
+
+\paragraph{Fresh randomness} The first two phases of the implementation require \textit{fresh randomness} to derive the \textit{flags} from the input, prepare the \textit{shuffled randomness}, encode the input, and refresh the gadgets. In the white-box setting, the only source of variation comes from the main input, resulting in static pseudo randomness generation; this means that computing the same input multiple times will result in the same random variables. How to generate good and secure randomness in that setting is a hard and open question that we will not cover in this study. We will suppose that we have access to good static randomness, and we will denote $x\gets\$$ as the variable $x$ being assigned a random value in $(0,1)$. In practice, our implementation uses the base Pseudo-Random Number Generator (PRNG) of the wboxkit tool (\url{https://github.com/hellman/wboxkit}), which is a Non-linear Feedback Shift Register (NFSR).
+
+\paragraph{Shuffle function} The encode and refresh algorithms (\autoref{alg:S5ssr}, \autoref{alg:S5encode}, \autoref{alg:S5refresh}) utilize Dummy Shuffling's $\text{Shuffle}_f$ function \cite{EC:BirUdo21}. This function takes the flags $f$ and a vector of $s$ elements and returns a static permutation dependent on $f$. Let $v=(1,0\cdots0)$ be a vector of $s$ elements; the \textit{main slot} is the (only) position $m\in(1,2\cdots s)$ where $\text{Shuffle}_f(v)$ is non-null, and the \textit{dummy slots} are the remaining ones. In practice, as with Dummy Shuffling, our implementation is realized using the wboxkit tool and utilizes its Shuffle and flag derivation functions.
+
+\paragraph{Shuffled Randomness} In \autoref{sec:securityanalysis}, to achieve Strong Non-Interference and Algebraic Security, we show that the nonlinear parts of the two inputs of S5 \textsc{and} gadget should be refreshed by \textsc{xor}ing fresh randomness to every \textit{dummy slot}. As for Dummy Shuffling, we will use and create \textit{shuffled random vectors} as defined in \autoref{def:ShuffledRandomVector}. Even if \autoref{alg:S5refresh} utilizes the shuffled randomness in the second evaluation phase, all the necessary shuffled random vectors are prepared in the first input-encoding phase.
+%, which can be done using the Dummy Shuffling refresh function. Generating a pre-shuffled randomness over $s$ slots requires $s-1$ fresh random values, excluding the number of random values involved in the Decode and Shuffle function of Dummy Shuffling. Applying the shuffle function with the flags $f$ onto a zero followed by the random values creates pre-shuffled randomness, which, once \textsc{xor}ed with a bit variable over multiple slots, ensures that the main slot is not modified. Refreshing the shuffled part of S5 is depicted in \autoref{alg:S5refresh}:
+
+\paragraph{Shared shuffled randomness} In \autoref{sec:securityanalysis}, we show that for the S5's \textsc{and} gadget, we need to refresh every value of a $s\times(\ell-1)$ matrix $A$ in step 4 of \autoref{alg:S5and}. Denoting by $B$ the refreshed matrix, we should ensure that, given the main slot $m\in(1,\cdots,s)$, we have $\bigoplus_{i=1}^{\ell-1}A_{m,i}=\bigoplus_{i=1}^{\ell-1}B_{m,i}$, while having every other slot of $A$ \textsc{xor}ed with fresh randomness. However, we do not know the main slot without the shuffle or unshuffle functions, which we cannot use in the gadget as they would leak information about the flag. The second constraint is that the values of the shuffled random vectors should not interact with one another.
+
+The natural idea would be to apply the refresh function of \autoref{alg:DSrefresh} to each line of $A$. This would ensure the SNI property and the previously exposed constraints, but performing $s$ Shuffle calls per \textsc{and} gate would be very costly.
+
+Instead, we generate a shuffled random vector, which we transform into a $(\ell+s-1)\times\ell$ matrix $R$ by sharing each of its $s$ values over $\ell-1$ shares. \textsc{Xor}ing $A$ and $R$ gives a refreshed matrix that respects the two constraints and, as detailed in \autoref{sec:securityanalysis}, ensures security. The creation of this matrix, denoted by \textit{Shared shuffled randomness}, is given in \autoref{alg:S5ssr}.
+
+\begin{algorithm}[htb]
+    \caption{S5's Shared shuffled randomness (SSR)}
+    \label{alg:S5ssr}
+    \textbf{Inputs:}\\
+    \hspace*{0.3cm} \bull $s-1 + \frac{s\ell(\ell-1)}{2}$ fresh randomness \\
+    \hspace*{0.3cm} \bull the flags $f$\\
+    \textbf{Output:} A two dimensional array $R$ containing $s$ vectors of $\ell-1$ elements such that\\
+    \hspace*{1.4cm}$\text{DecodeDS}_f((R_{1,1}\oplus\cdots\oplus R_{1,\ell-1}),\cdots,(R_{s,1}\oplus\cdots\oplus R_{s,\ell-1}))=0$
+    \begin{algorithmic}[1]
+        \State $S\gets$ shuffled random vector
+        \For{$k\in(1,\cdots, s)$}
+            \State $R_k\gets (S_k,0,\cdots,0)$, s.t. $|R_k|=\ell-1$
+            \For{$i\in(1,\cdots,\ell-1)$} \Comment{SNI refresh gadget 4b of \cite{CCS:BBDFGS16}}
+                \For{$j\in(i+1,\cdots, \ell-1)$}
+                    \State $r\gets\$$
+                    \State $R_{k,i}\gets R_{k,i}\oplus r$
+                    \State $R_{k,j}\gets R_{k,j}\oplus r$
+                \EndFor
+            \EndFor
+        \EndFor
+        \State\Return{$R$}
+    \end{algorithmic}
+\end{algorithm}
+
+\paragraph{Encode} The last algorithm that we need to compute in this first input-encoding phase is the shared representation of the input. The S5's decoding function \textit{DecodingS5}, defined in more detail in \autoref{subsec:S5outputSelectionPhase}, reverts the S5 encoding function. As for ISW$_\ell$, $\ell-1$ random values are required to encode a bit variable and fix the last share $x_\ell$ so that it being equal to the sum of these random values plus the original value. Then, $s-1$ supplementary random values are required for the dummy slots, as in Dummy Shuffling. The procedure is depicted in \autoref{alg:S5encode}.
+
+\begin{algorithm}[htb]
+    \caption{S5's Encoding function}
+    \label{alg:S5encode}
+    \textbf{Input:}\\
+    \hspace*{0.3cm} \bull A bit variable $z$ to share\\
+    \hspace*{0.3cm} \bull $\ell+s-2$ fresh random values\\
+    \hspace*{0.3cm} \bull The flags $f$\\
+    \textbf{Output:} The shares $(z_1,\cdots,z_{\ell-1},z_{\ell,1},\cdots,z_{\ell,s})$, such that\\
+    \hspace*{4.4em}$\texttt{DecodeS5}_f((z_1,\cdots,z_{\ell-1},z_{\ell,1},\cdots,z_{\ell,s}))=z$
+    \begin{algorithmic}[1]
+        \For{$i\in(1\cdots\ell-1)$}
+            \State $z_i\gets\$$
+        \EndFor
+        \State $z_{\ell,1}\gets z\oplus \bigoplus_{i=1}^{\ell-1}z_i$
+        \For{$i\in(2\cdots s)$}
+            \State $z_{\ell,i}\gets\$$
+        \EndFor
+        \State $(z_{\ell,1}\cdots z_{\ell,s})\gets \texttt{Shuffle}_f((z_{\ell,1}\cdots z_{\ell,s}))$
+        \State\Return{$(z_1\cdots z_{\ell-1},z_{\ell,1}\cdots z_{\ell,s})$}
+    \end{algorithmic}
+\end{algorithm}
+
+\subsection{Evaluation phase}
+\label{subsec:SevaluationPhase}
+
+Now that we have encoded bit variables, we need to replace the bit gates with gadgets, such that they do not leak information while computing the correct output.
+
+\paragraph{\texorpdfstring{X{\scriptsize OR}}{XOR} gadget} The \textsc{xor} gadget is simple to perform, as for both the ISW masking scheme and Dummy Shuffling, this gadget only consists of \textsc{xor}ing the shares individually. 
+
+Let $(x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s})$ and $(y_1\cdots y_{\ell-1},y_{\ell,1}\cdots y_{\ell,s})$ be the shares of two bit variables $x$ and $y$ of an S5$_{\ell,s}$ such that
+\begin{align*}
+&\texttt{DecodeS5}_f((x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s}))=x,\\
+&\texttt{DecodeS5}_f((y_1\cdots y_{\ell-1},y_{\ell,1}\cdots y_{\ell,s}))=y.
+\end{align*}
+We have:
+\begin{align*}
+    \text{Gadget}\textsc{Xor}((x_1\cdots &x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s}),(y_1\cdots y_{\ell-1},y_{\ell,1}\cdots y_{\ell,s}))=\\
+    & ((x_1\oplus y_1)\cdots (x_{\ell-1}\oplus y_{\ell-1}),(x_{\ell,1}\oplus y_{\ell,1})\cdots (x_{\ell,s}\oplus y_{\ell,s}))
+\end{align*}
+And we have $\texttt{DecodeS5}_f(((x_1\oplus y_1)\cdots (x_{\ell-1}\oplus y_{\ell-1}),(x_{\ell,1}\oplus y_{\ell,1})\cdots (x_{\ell,s}\oplus y_{\ell,s})))=x\oplus y$.
+
+% Indeed, let $\{x_1,\cdots,x_\ell\}$ and $\{y_1,\cdots,y_\ell\}$ be the ISW$_\ell$ shares of two bit variable $x$ and $y$ respectively, such that $\bigoplus_{i=1}^\ell x_i=x$ and $\bigoplus_{i=1}^\ell y_i=y$. Then, choosing $\{(x_1\oplus y_1),\cdots,(x_\ell\oplus y_\ell)\}$ for the shares of $z$ represents the \textsc{xor} of $x$ and $y$, since:
+% $$z=(x_1\oplus y_1)\oplus\cdots\oplus(x_\ell\oplus y_\ell)=(x_1\oplus\cdots\oplus x_\ell)\oplus\cdots\oplus(y_1\oplus\cdots\oplus y_\ell)=x\oplus y$$
+
+% Similarly, for Dummy Shuffling with $s$ slots and flags $f$, let $\{x_1,\cdots,x_s\}$ and $\{y_1,\cdots,y_s\}$ be the shares of two bit variable $x$ and $y$ respectively, such that $\text{DecodeDS}_f(\{x_1,\cdots,x_s\})=x$ and $\text{DecodeDS}_f(\{y_1,\cdots,y_s\})=y$ (\cf\autoref{subsec:dummyshuffling}). Then, choosing $\{(x_1\oplus y_1),\cdots,(x_\ell\oplus y_\ell)\}$ for the shares of $z$ represents the \textsc{xor} of $x$ and $y$, since the main slot is the same across the implementation, so:
+% \begin{align*}
+%     z&=\text{DecodeDS}_f((x_1\oplus y_1),\cdots,(x_s\oplus y_s))\\
+%      &=\text{DecodeDS}_f(x_1,\cdots, x_s)\oplus\cdots\oplus\text{DecodeDS}_f(y_1,\cdots, y_s)=x\oplus y
+% \end{align*}
+
+% Therefore, the Gadget\textsc{xor} of S5${\ell,s}$ implies the \textsc{xor} of the shares of two variables, which is depicted in \autoref{alg:S5xor}.
+
+% \begin{algorithm}
+%     \caption{S5's \textsc{xor} gadget}
+%     \label{alg:S5xor}
+%     \textbf{Inputs:}\\
+%     \hspace*{0.3cm} \bull $\{x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s}\}$ s.t. $\texttt{DecodeS5}_f(\{x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s}\})=x$\\
+%     \hspace*{0.3cm} \bull $\{y_1\cdots y_{\ell-1},y_{\ell,1}\cdots y_{\ell,s}\}$ s.t. $\texttt{DecodeS5}_f(\{y_1\cdots y_{\ell-1},y_{\ell,1}\cdots y_{\ell,s}\})=y$\\
+%     \textbf{Output:} \\
+%     \hspace*{0.3cm} \bull $\{z_1\cdots z_{\ell-1},z_{\ell,1}\cdots z_{\ell,s}\}$ s.t. $\texttt{DecodeS5}_f(\{z_1\cdots z_{\ell-1},z_{\ell,1}\cdots z_{\ell,s}\})=x\oplus y$
+%     \begin{algorithmic}[1]
+%         \For{$i\in\{1,\cdots,\ell-1\}$}
+%             \State $z_i\gets x_i\oplus y_i$
+%         \EndFor
+%         \For{$i\in\{1,\cdots,s\}$}
+%             \State $z_{i,\ell}\gets x_{i,\ell}\oplus y_{i,\ell}$
+%         \EndFor
+%         \State\Return{$\{z_1\cdots z_{\ell-1},z_{\ell,1}\cdots z_{\ell,s}\}$}
+%     \end{algorithmic}
+% \end{algorithm}
+
+\paragraph{\texorpdfstring{A{\scriptsize ND}}{AND} gadget} We presented SecMult, the ISW$_\ell$ \textsc{and} gadget in \autoref{alg:SecMult}, and explained its matrix representation. S5$_{\ell,s}$ \textsc{and} gadget for one slot ($s=1$) is exactly this same algorithm. For $s>1$, to compute the values of all the slots, we will duplicate $s$ times in the last row of the representation matrix.
+
+Let $(x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s})$ and $(y_1\cdots y_{\ell-1},y_{\ell,1}\cdots y_{\ell,s})$ be the shares of two bit variables $x$ and $y$ of an S5$_{\ell,s}$ such that \begin{align*}
+&\texttt{DecodeS5}_f((x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s}))=x,\\
+&\texttt{DecodeS5}_f((y_1\cdots y_{\ell-1},y_{\ell,1}\cdots y_{\ell,s}))=y.
+\end{align*}
+S5$_{\ell,s}$ \textsc{and} gadget has four steps:
+
+\begin{enumerate}[label=\bfseries $\triangleright$ Step \arabic*:,leftmargin=*,labelindent=0em]
+    \item As a regular ISW$_{\ell-1}$ masking scheme, process the $\ell-1$ first shares with the ISW \textsc{and} gadget by applying $\text{SecMult}((x_1\cdots x_{\ell-1}),(y_1\cdots y_{\ell-1}))$. 
+    \item To compute the necessary values to determine the last $\ell^{th}$ share of an ISW$_{\ell}$ masking scheme, for each shuffled share $i\in(1,\cdots,s)$, perform the last part of $\text{SecMult}((x_1\cdots x_{\ell-1},x_{\ell,i}),(y_1\cdots y_{\ell-1},y_{\ell,i}))$ that corresponds to the last row of the matrix.
+    \item Recover the first $(\ell-1)$ shares by \textsc{xor}ing every elements of the first $(\ell-1)$ line of the matrix.
+    \item Recover the last $s$ shares by \textsc{xor}ing every elements of the last $s$ line of the matrix.
+\end{enumerate}
+
+The \textsc{and} gadget is depicted in \autoref{alg:S5and} and uses the Refresh algorithm depicted in \autoref{alg:S5refresh}, as well as a Shared Shuffled Randomness matrix created by \autoref{alg:S5ssr}.
+
+\begin{algorithm}[htbp]
+    \caption{S5's \textsc{and} gadget}
+    \label{alg:S5and}
+    \textbf{Inputs:} \\
+    \hspace*{0.3cm} \bull $(x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s})$ s.t. $\texttt{DecodeS5}_f((x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s}))=x$\\
+    \hspace*{0.3cm} \bull $(y_1\cdots y_{\ell-1},y_{\ell,1}\cdots y_{\ell,s})$ s.t. $\texttt{DecodeS5}_f((y_1\cdots y_{\ell-1},y_{\ell,1}\cdots y_{\ell,s}))=y$\\
+    \hspace*{0.3cm} \bull One shared shuffled randomness (SSR$_f$, \autoref{alg:S5ssr})\\
+    \hspace*{0.3cm} \bull Two shuffled random vectors (Refresh$_f$, \autoref{alg:S5refresh})\\
+    \hspace*{0.3cm} \bull $\frac{\ell(\ell-1)}{2}$ fresh randomness\\
+    \textbf{Output:} \\
+    \hspace*{0.3cm} \bull $(z_1\cdots z_{\ell-1},z_{\ell,1}\cdots z_{\ell,s})$ s.t. $\texttt{DecodeS5}_f((z_1\cdots z_{\ell-1},z_{\ell,1}\cdots z_{\ell,s}))=x\cdot y$\\
+    \begin{algorithmic}[1]
+
+        \State $(x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s}) \gets \text{Refresh}_f((x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s}))$
+        \State $(y_1\cdots y_{\ell-1},y_{\ell,1}\cdots y_{\ell,s}) \gets \text{Refresh}_f((y_1\cdots y_{\ell-1},y_{\ell,1}\cdots y_{\ell,s}))$
+    
+        \State $M\gets(\ell+s-1)\times\ell$ zero matrix
+
+        \medskip
+        
+        \For{$i\in(1\cdots\ell-1)$} \Comment{\textbf{Step 1: }Handling linear shares}
+            \For{$j\in(i+1\cdots\ell-1)$}
+                \State $M_{i,j}\gets\$$
+                \State $M_{j,i}\gets (M_{i,j} \oplus x_i\cdot y_j) \oplus x_j\cdot y_i$
+            \EndFor
+        \EndFor
+        
+        \For{$i\in(1\cdots\ell-1)$}
+            \State $z_i\gets x_i\cdot y_i$
+        \EndFor
+
+        
+        \medskip
+
+        
+        \For{$i\in(1\cdots\ell-1)$} \Comment{\textbf{Step 2: }Handling shuffled shares}
+            \State $M_{i,\ell}\gets \$$
+        \EndFor
+        
+        \For{$k\in(1\cdots s)$}
+            \For{$i\in(1\cdots\ell-1)$}
+                \State $M_{k+\ell-1,i} \gets (M_{i,\ell} \oplus x_i \cdot y_{\ell,k}) \oplus x_{\ell,k} \cdot y_i$
+            \EndFor
+        \EndFor
+        
+        \For{$k\in(1\cdots s)$}
+            \State $z_{\ell,k}\gets x_{\ell,k}\cdot y_{\ell,k}$
+        \EndFor
+
+
+        \medskip
+        
+
+        \For{$i\in(1\cdots\ell-1)$} \Comment{\textbf{Step 3:} Computing the linear part of the result}
+            \For{$j\in(1\cdots\ell)$}
+                \If{$i\neq j$}
+                    \State $z_i\gets z_i \oplus M_{i,j}$
+                \EndIf
+            \EndFor
+        \EndFor
+
+        \medskip
+        
+        \State $R\gets\text{SSR}_f$ \Comment{\textbf{Step 4:} Computing the shuffled part of the result}
+        \For{$i\in(1\cdots s)$}
+            \For{$j\in(1\cdots\ell-1)$}
+                \State $z_{\ell,i}\gets (z_{\ell,i}\oplus R_{i,j}) \oplus M_{i+\ell-1,j}$
+            \EndFor
+        \EndFor
+        
+        \medskip
+        
+        \State\Return{$(z_1\cdots z_{\ell-1},z_{\ell,1}\cdots z_{\ell,s})$}
+    \end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[htb]
+    \caption{S5's shuffled \texorpdfstring{Refresh$_f$}{Refresh-f} gadget}
+    \label{alg:S5refresh}
+    \textbf{Inputs:}\\
+    \hspace*{0.3cm} \bull$(x_1,\cdots, x_{\ell-1},x_{\ell,1},\cdots, x_{\ell,s})$ s.t. $\texttt{DecodeS5}_f((x_1,\cdots, x_{\ell-1},x_{\ell,1},\cdots, x_{\ell,s}))=x$\\
+    \hspace*{0.3cm} \bull $s-1$ fresh randomness \\
+    \hspace*{0.3cm} \bull the flags $f$\\
+    \textbf{Output:} $(x_1,\cdots, x_{\ell-1},\Tilde{x}_{\ell,1},\cdots, \Tilde{x}_{\ell,s})$ s.t. $\texttt{DecodeS5}_f((x_1,\cdots, x_{\ell-1},\Tilde{x}_{\ell,1},\cdots, \Tilde{x}_{\ell,s}))=x$
+    \begin{algorithmic}[1]
+        \State $S\gets $ shuffled random vector
+        \State $(x_1\cdots x_{\ell-1},\Tilde{x}_{\ell,1}\cdots \Tilde{x}_{\ell,s})\gets(x_1\cdots x_{\ell-1},x_{\ell,1}\oplus S_1,\cdots, x_{\ell,s}\oplus S_s)$
+        \State\Return{$(x_1,\cdots, x_{\ell-1},\Tilde{x}_{\ell,1},\cdots, \Tilde{x}_{\ell,s})$}
+    \end{algorithmic}
+\end{algorithm}
+
+\begin{example}
+    Consider the S5$_{\ell=3,s=3}$ \textsc{and} gadget, without the refresh functions: we receive $(x_1,x_2,x_{3,1},x_{3,2},x_{3,3})$ and $(y_1,y_2,y_{3,1},y_{3,2},y_{3,3})$, the shares of two bit variables $x$ and $y$ such that $\texttt{DecodeS5}_f((x_1,x_2,x_{3,1},x_{3,2},x_{3,3}))=x$ and $\texttt{DecodeS5}_f((y_1,y_2,y_{3,1},y_{3,2},y_{3,3}))=y$. We want to compute $(z_1,z_2,z_{3,1},z_{3,2},z_{3,3})$ such that $\texttt{DecodeS5}_f((z_1,z_2,z_{3,1},z_{3,2},z_{3,3}))=z=x\cdot y$.
+
+    Then, we can create a $(\ell+s-1)\times\ell$ matrix, here a $5\times3$ matrix $M$ filled with zeroes to represent the computations. Step 1 begins by computing the elements of the first $\ell-1=2$ columns and rows, that only depend on the linear part of the shares, namely $x_1$, $x_2$, $y_1$, and $y_2$. Then, Step 2 computes the rest of the operations that depend on the nonlinear part: $x_{3,1}$, $x_{3,2}$, $x_{3,3}$, $y_{3,1}$, $y_{3,2}$, and $y_{3,3}$. Step 3 consists of \textsc{xor}ing every element of the first $\ell-1=2$ lines to compute the linear part of $z$: $z_1$ and $z_2$. Finally, the last Step 4 does the same for the last $s=3$ lines and computes $z_{3,1}$, $z_{3,2}$, and $z_{3,3}$.
+    $$
+    \begingroup % keep the change local
+    \setlength\arraycolsep{1.5em}
+    \bordermatrix{
+        & & & \cr
+        \hspace{.67em} z_1 \gets & x_1\cdot y_1                                    & r_{1,2}                                                 & r_{1,3} \cr
+        \hspace{.67em} z_2 \gets & x_2\cdot y_1 \oplus r_{1,2} \oplus x_1\cdot y_2 & x_2\cdot y_2                                            & r_{2,3} \cr
+        z_{3,1} \gets & x_1\cdot y_{3,1} \oplus r_{1,3} \oplus x_{3,1}\cdot y_1 & x_2\cdot y_{3,1} \oplus r_{2,3} \oplus x_{3,1}\cdot y_2 & x_{3,1}\cdot y_{3,1} \cr
+        z_{3,2} \gets & x_1\cdot y_{3,2} \oplus r_{1,3} \oplus x_{3,2}\cdot y_1 & x_2\cdot y_{3,2} \oplus r_{2,3} \oplus x_{3,2}\cdot y_2 & x_{3,2}\cdot y_{3,2} \cr
+        z_{3,3} \gets & x_1\cdot y_{3,3} \oplus r_{1,3} \oplus x_{3,3}\cdot y_1 & x_2\cdot y_{3,3} \oplus r_{2,3} \oplus x_{3,3}\cdot y_2 & x_{3,3}\cdot y_{3,3} \cr
+    }
+    \endgroup
+    $$
+
+    One can observe that the different slots do not interact with each other, meaning that, given $i,j\in(1,2,3), i\neq j$, $x_{3,i}$, $y_{3,i}$ and $z_{3,i}$ does not interact with $x_{3,j}$, $y_{3,j}$ and $z_{3,j}$. Therefore, given flags $f$ and a corresponding main slot $m\in(1,2,3)$, $\text{DecodeDS}_f(z_{3,1},z_{3,2},z_{3,3})=z_{3,m}$ only depends on $x_{3,m}$ and $y_{3,m}$. Therefore:    
+    \begin{align*}
+        z&=z_1\oplus z_2\oplus\text{DecodeDS}_f(z_{3,1},z_{3,2},z_{3,3})\\
+         &=z_1\oplus z_2\oplus z_{3,m}\\
+         &=\text{SecMult}((x_1,x_2,x_{3,m})),((y_1,y_2,y_{3,m}))\\
+         &=(x_1\oplus x_2\oplus x_{3,m})\cdot(y_1\oplus y_2\oplus y_{3,m})\\
+         &=(x_1\oplus x_2\oplus\text{DecodeDS}_f(x_{3,1},x_{3,2},x_{3,3}))\cdot(y_1\oplus y_2\oplus\text{DecodeDS}_f(y_{3,1},y_{3,2},y_{3,3}))\\
+         &=x\cdot y
+    \end{align*}
+\end{example}
+
+% To determine which of the $s$ slots would be the main one, we need the same system of flags as Dummy Shuffling, and therefore, an equivalent structure proposing three main phases (\cf\autoref{def:dummyshufflingphases}):
+
+% \begin{itemize}
+%     \item \textbf{Input-encoding:} During this first phase, the flags $f$ are generated, are used to generate every \textit{pre-shuffled randomness} (\cf\autoref{alg:S5refresh}) and \textit{shared shuffled randomness} (\cf\autoref{alg:S5ssr}), and to encode (\cf\autoref{alg:S5encode}) the input of the base circuit.
+%     \item \textbf{Evaluation:} This main phase is where the algorithm is properly computed. All of its gates are replaced by S5's gadgets (\cf\autoref{alg:S5xor}, \autoref{alg:S5and}), and all of its bit variables by $\ell+s-1$ shares.
+%     \item \textbf{Output-selection:} Lastly, after the algorithm has been computed, we obtain the encoded bit of output. Using the flags $f$, we decode them (\cf\autoref{alg:S5decode}) and retrieve the base circuit output.
+% \end{itemize}
+
+% Like the security model of Dummy Shuffling, the flags $f$ are not used during the evaluation phase, since all the pre-shuffled randomness and shared shuffled randomness are prepared at phase 1.
+
+
+
+\subsection{Output-selection phase}
+\label{subsec:S5outputSelectionPhase}
+
+In that last output-selection phase, we receive the flags and all the encoded output variables, which we decode. Given the $\ell + s-1$ shares $(x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s})$ of a bit variable $x$, the decoding function $\text{DecodeDS}_f$ of Dummy Shuffling, defined in \autoref{def:DSdecodeshuffleunshuffle} -- that simply consists of unshuffling and returning the first element--, and the flags $f$, S5$_{\ell,s}$, has the following decoding function:
+$$\texttt{DecodeS5}_f((x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s}))=x_1\oplus\cdots\oplus x_{\ell-1}\oplus\text{DecodeDS}_f((x_{\ell,1},\cdots,x_{\ell,s}))$$
+
+Note that the flags and the Shuffle function are only present in the input-encoding and output-selection phases and are completely absent from the evaluation phase. As for Dummy Shuffling \cite{EC:BirUdo21}, and as we will prove in the next \autoref{sec:securityanalysis}, this ensures the security of the implementation for the sensitive evaluation phase, on which non-invasive local attacks of the literature are mounted.
+
+\begin{remark}
+    One can observe that S5 is built upon gadgets (\autoref{alg:SecMult}, gadget 4b of \cite{CCS:BBDFGS16}) that have variants allowing for other field constructions. Since Dummy Shuffling does not add any constraints on the field representation, S5 (and ISW$\circ$DS) can be adapted from bit representation to any finite field representation with no loss of security. This is possible by replacing every bit variable with elements of a given field, replacing every \textsc{xor} and \textsc{and} gadget operation with their respective field addition and multiplication, and by adding negative signs to one element of each pair of randomness used to refresh, following an ISW construction over fields, as in \cite{CCS:BBDFGS16}. 
+\end{remark}
+
+%as depicted in \autoref{alg:S5decode}.
+
+
+% \begin{algorithm}[H]
+%     \caption{S5's Decoding function}
+%     \label{alg:S5decode}
+%     \textbf{Input:} The shares $\{z_1,\cdots,z_\ell,z_{\ell,1},\cdots,z_{\ell,s}\}$ of a bit variable $z$ and the flags $f$ \\
+%     \textbf{Output:} The bit variable $z$
+%     \begin{algorithmic}
+%         \State $z\gets\texttt{DecodeDS}_f(\{z_{\ell,1}\cdots z_{\ell,s}\})$
+%         \State $z\gets z\oplus \bigoplus_{i=1}^{\ell-1}z_i$
+%         \State\Return{$z$}
+%     \end{algorithmic}
+% \end{algorithm}
+
+\subsection{S5 analysis}
+\label{subsec:S5securityAnalysis}
+
+\paragraph{Higher-order attack analysis} Firstly, we demonstrate in \autoref{sec:securityanalysis} that S5$_{\ell,s}$ exhibits the same algebraic resistance against algebraic attacks as Dummy Shuffling with $s$ slots, and therefore is only vulnerable to HDDA of degree $d\geq s$. By design, S5$_{\ell,s}, \ell>1$ resists the DCA attack, as the linear shares do not carry full information on the variable being shared. However, given $\tau$, the noise rate of S5$_{\ell,s}$, HODCA$_{\Ord,\tau}$ of order $\Ord=\ell$ can break it. Since S5$_{\ell,s}$ and ISW$_\ell\circ$DS$_s$ share the same noise rate $\tau$, their resistance against HODCA are the exact same.
+
+\begin{proposition}
+    The noise rate of S5$_{\ell,s}$ is $\tau=\frac{s-1}{2s}$.
+\end{proposition}
+
+\begin{proof}
+    Let a variable $x$ being encoded to the shares $(x_1,\cdots, x_{\ell-1},x_{\ell,1},\cdots, x_{\ell,s})$ by S5$_{\ell,s}$ with the flags $f$. By definition, we have:
+    \begin{align*}
+        x&=\texttt{DecodeS5}_f((x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s}))\\
+         &=x_1\oplus\cdots\oplus x_{\ell-1}\oplus\text{DecodeDS}_f(x_{\ell,1},\cdots,x_{\ell,s}))
+    \end{align*}
+    The linear function that we choose has to contain every share of the linear part because if one is missing, the linear function will match the output only one-half of the time, as it follows ISW construction. Choosing the linear function $L(x_1,\cdots, x_{\ell-1},x_{\ell,1})=x_1\oplus\cdots\oplus x_{\ell-1}\oplus x_{\ell,1}$ will match the decoding function's output depending on $x_{\ell,1}$: when $x_{\ell,1}$ represents the main slot, the linear function is perfectly matching the decoding function; when $x_{\ell,1}$ is a dummy slot, the linear function will match the decoding function with one-half probability. Therefore, since $x_{\ell,1}$ is a dummy slot with probability $\frac{s-1}{s}$, the linear and decoding functions will have different outputs with probability $\frac{s-1}{2s}=\tau$.
+    %Since $x_1\oplus\cdots\oplus x_{\ell-1}$ is a linear function, evaluating the noise rate of S5 is equivalent to evaluate the noise-rate of $\text{DecodeDS}_f(\{x_{\ell,1},\cdots,x_{\ell,s}\})$, which has been shown being equal to $\tau=\frac{s-1}{2s}$ in \cite{EC:BirUdo21}.    
+\end{proof}
+
+% HODCA$_{\ell,\tau}$ begins by \textsc{xor}ing every combination of $\ell$ node vectors and correlates the resulting vector to the selection vectors. In particular, HODCA$_{\ell,\tau}$ will \textsc{xor} the shares $\{x_1,\cdots, x_{\ell-1}\}$ plus one of the slotted shares $x_{\ell,i},i\in\{1,\cdots,s\}$, which will be equal to $x$ with probability $1-\tau$ and thus will correlate.
+
+%\paragraph{Algebraic analysis} Since a nonlinear component is present in S5, it resists the Linear Decoding Analysis attack. However, since its nonlinear component is Dummy Shuffling with $s$ slots, it is vulnerable against HDDA of degree $d=s$, as Dummy Shuffling only ensures algebraic resistance to the degree $s-1$ \cite{EC:BirUdo21}.
+
+\paragraph{Filtering analysis} Let a variable $x$ being encoded by S5$_{\ell,s}$ with the flags $f$ to the shares $(x_1,\cdots, x_{\ell-1},x_{\ell,1},\cdots, x_{\ell,s})$. Using a higher-order filtering attack, one can fix the $s$ shuffled shares $(x_{\ell,1},\cdots, x_{\ell,s})$ to zero (or one) to ensure that, no matter where the main slot is located, its corresponding shuffled share would remain constant for all the subset of traces for which this condition holds, making the scheme vulnerable to an LDA attack. So, HOF$_s$-LDA breaks S5$_{\ell,s}$ and has a time complexity in $O(\W^{\omega+s} + |\K|\W^{s+1})$, which is better than HDDA$_s$ (that has complexity $O(\W^{s\omega} +|\K|\W^{s})$).
+
+%Likewise, one can fix all the linear shares $\{x_1,\cdots, x_{\ell-1}\}$ to be equal to zero, leaving only the shuffled shares $\{x_{\ell,1},\cdots, x_{\ell,s}\}$ in the decoding function. Since each of them are equal to the sensitive variable $x$ with probability $\frac{1}{s}$, it correlates and is vulnerable to a DCA attack. So, HOF$_{\ell-1}$-DCA$_\tau$ break S5, and has a better time complexity than HODCA$_{\ell,\tau}$: $O(\W^{\ell-1} k_\tau)$, as, on top of being $\W^{\ell-1}$ instead of $\W^\ell$, $k_\tau$ is drastically smaller than $T_{\ell,\tau}$.
+
+\paragraph{Implementation cost} Let $C$ be a circuit to protect with S5$_{\ell,s}$, and let $n_\oplus$ and $n_\wedge$ be its number of \textsc{xor} and \textsc{and} gates, respectively.  As for Dummy Shuffling, the implementation is constituted of three phases. To estimate the implementation cost, we need to estimate the cost of each phase. For the first phase, we need to estimate the cost of the two shuffled random vectors and the shared shuffled randomness used at each \textsc{and} gate of $C$. However, since the number of inputs is negligible compared to $n_\wedge$, we do not need to estimate the cost of encoding the input.
+
+First, let us estimate the cost of implementation for the first input-encoding phase. The cost of generating shuffled random vectors with the $\text{Shuffle}_f$ function from \autoref{alg:DSrefresh} has been estimated by its authors to be $4s\cdot n_\wedge$ \cite{EC:BirUdo21}. To perform S5 refresh function depicted in \autoref{alg:S5refresh}, we need to apply once \autoref{alg:DSrefresh} and perform $s$ \textsc{xor}s, for a total cost of $4s+s=5s$ gates. Lastly, to perform the SSR algorithm depicted in \autoref{alg:S5ssr}, we need to apply once \autoref{alg:DSrefresh}, and perform $s$ times the gadget 4b of \cite{CCS:BBDFGS16}, which consists of performing $2$ \textsc{xor}s $\sum_{i=1}^{\ell-1}i$ times ; for a total of $4s+s((\ell-1)(\ell-2))=s(\ell^2-3\ell+6)$ gates. Since we need to apply twice the Refresh algorithm and once the algorithm per \textsc{and} gate in S5's \textsc{and} gadget as in \autoref{alg:S5and}, and since \textsc{xor} gadget does not require any operations in the first input-encoding phase, we have $G_{IE}=2\cdot5s+s(\ell^2-3\ell+6)n_\wedge=s(\ell^2-3\ell+16)n_\wedge$ gates in total.
+
+% We need to generate three pre-shuffled randomness with one used to generate a shared shuffled randomness per \textsc{and} gate in the original circuit $C$. In \cite{EC:BirUdo21}, the authors estimated the cost of performing an input shuffling to $4s\cdot n_\wedge$.Since we need three per \textsc{and} gate, we end up with a price of $12s\cdot n_\wedge$ to generate the pre-shuffled randomness.
+
+% One of these three pre-shuffled randomness needs to be shared, which is equivalent to estimating the cost of \autoref{alg:S5ssr}, which performs $\ell-1$ times two \textsc{xor} over $\sum_{i=1}^{s}i=\frac{s(s-1)}{2}$ combinations, for a total of $(\ell-1)s(s-1)$ operations. In total, the number of gates $G_{IE}$ of the first input-encoding phase is $G_{IE}=(\ell-1)s(s+11)$.
+
+For the second phase, we need to estimate the cost of the gadgets. The \textsc{xor} gadget performs a \textsc{xor} per couple of input shares, so it costs $(\ell+s-1)n_\oplus$ operations. The four steps of S5$_{\ell,s}$ \textsc{and} gadget have different costs: $2\ell(\ell-1)+\ell-1=\text{step}_1$, $4s(\ell-1)+s=\text{step}_2$, $\ell(\ell-1)=\text{step}_3$, and $2s(\ell-1)=\text{step}_4$.
+% We study the \textsc{and} gate step by step:
+% \begin{enumerate}
+%     \item For the first step of the \textsc{and} gadget, we perform 2 \textsc{and} and 2 \textsc{xor} for each of the $\sum_{i=1}^{s-1}i=\frac{s\ell(\ell-1)}{2}$ combinations, plus $\ell-1$ \textsc{and} gates, for a total of $\text{step}_1=2\ell(\ell-1)+\ell-1$ operations.
+%     \item For the second step, we perform $s(\ell-1)$ times 2 \textsc{and} and 2 \textsc{xor} operations, plus $s$ \textsc{and} operations, for a total of $\text{step}_2=4s(\ell-1)+s$.
+%     \item The third step consists of $(\ell-1)\cdot\ell$ times \textsc{xor} operations, so $\text{step}_3=\ell(\ell-1)$.
+%     \item Lastly, the fourth step performs 2 \textsc{xor} gates $s(\ell-1)$ times, so $\text{step}_4=2s(\ell-1)$.
+% \end{enumerate}
+In total, the second phase costs:
+\begin{align*}
+    G_E&=(\text{step}_1+\text{step}_2+\text{step}_3+\text{step}_4)n_\wedge+(\ell+s-1)n_\oplus\\
+       &=\left((\ell-1)(3\ell+6s)+\ell+s-1\right)n_\wedge+(\ell+s-1)n_\oplus
+\end{align*}
+
+Lastly, the output decoding phase applies the decoding function to every output. Since the number of outputs is negligible compared to the number of gates $n_\oplus$ and $n_\wedge$, we conclude that the total cost of the implementation to transform a circuit $C$ to $\text{S5}_{\ell,s}(C)$ is:
+\[
+G_{IS}+G_E=\left(\ell(3\ell-2)+s(\ell^2+3\ell+11)-1\right)n_\wedge+(\ell+s-1)n_\oplus
+\]
+
+\paragraph{Lambda security} The best attacks against S5$_{\ell,s}$ are HODCA$_\ell$ and HOF$_s$-LDA as DS$_s\circ$ISW$_\ell$. Therefore, following \autoref{def:securityparameter}, we need $\ell\geq\lambda$ and $s\geq\lambda-\omega\approx\lambda-3$.
+
+\subsection{S5 and \texorpdfstring{ISW$\circ$DS}{ISWoDS} comparison}
+\label{subsec:s5-vs-iswods}
+
+\paragraph{Theoretic implementation cost} Let $C$ be a circuit with $n_\oplus$ and $n_\wedge$ number of \textsc{xor} and \textsc{and} gates, respectively. We showed in \autoref{theo:sizeISWoDSandDSoISW} that the total implementation size for ISW$_\ell\circ$DS$_s(C)$ (the more secure order of application of the two countermeasures) has a total implementation size in $(6s-4)(2\ell^2-2\ell)n_\wedge+\ell s n_\oplus$ gates, compared to $\left(\ell(3\ell-2)+s(\ell^2+3\ell+11)-1\right)n_\wedge+(\ell+s-1)n_\oplus$ for S5$_{\ell,s}(C)$.
+
+We can observe that to transform an \textsc{and} gate, both S5$_{\ell,s}(C)$ and ISW$_\ell\circ$DS$_s(C)$ scale quadratically with $\ell$ and linearly with $s$. However, if we solely observe the largest term in $s\ell^2$, ISW$_\ell\circ$DS$_s(C)$ has a constant factor $6$, while S5$_{\ell,s}(C)$ has no factor in front of it, which is a great advantage for S5. Moreover, even if the \textsc{xor} gate transformation scale linearly for both $s$ and $\ell$ for both S5$_{\ell,s}(C)$ and ISW$_\ell\circ$DS$_s(C)$, when $\ell=s$, it scales linearly with S5$_{\ell,s}(C)$ and quadratically with ISW$_\ell\circ$DS$_s(C)$. Overall, theoretically, S5 outperforms ISW$\circ$DS in implementation size, at the cost of reducing its resistance against HOFLDA attack, without lowering its overall security.
+
+\paragraph{In-practice implementation cost} \autoref{tab:comparisonISWoDSandS5} shows the implementation size differences for a 10-round AES. As the theory suggests, S5 has a lower implementation size for similar parameters, with a proportional difference increasing with $\ell$ and $s$. However, one could optimize ISW$\circ$DS, as the \texttt{wboxkit} tool creates a pseudo-random number generator (PRNG) to generate fresh randomness when DS is first applied, which will be masked when ISW is then applied, resulting in additional costs. Whereas for S5, only one PRNG is created.
+\begin{table}[H]
+    \centering
+    \setlength{\tabcolsep}{4pt}
+    %ISWoDS
+    \begin{tabular}{l|lllllll}
+        \multicolumn{7}{c}{ISW$_\ell\circ$DS$_s$}\\
+        \backslashbox{$l$}{$s$} & 2 & 3 & 4 & 5 & 6 & 7\\
+        \midrule
+        2 & 0.2 & 1.0 & 1.2 & 1.6  & 2.1  & 2.5 \\
+        3 & 0.7 & 1.7 & 2.1 & 2.8  & 3.5  & 4.2 \\
+        4 & 1.1 & 2.7 & 3.2 & 4.2  & 5.3  & 6.3 \\
+        5 & 1.6 & 3.7 & 4.5 & 6.0  & 7.5  & 8.9 \\
+        6 & 2.1 & 5.0 & 6.0 & 8.0  & 10.0 & 12.0 \\
+        7 & 2.7 & 6.5 & 7.8 & 10.4 & 12.9 & 15.5 \\
+    \end{tabular}
+    \quad
+    %DSoISW
+    \begin{tabular}{l|lllllll}
+        \multicolumn{7}{c}{S5$_{\ell,s}$}\\
+        \backslashbox{$l$}{$s$} & 2 & 3 & 4 & 5 & 6 & 7\\
+        \midrule
+        2 & 0.0 & 0.4 & 0.5 & 0.6 & 0.8 & 0.9 \\
+        3 & 0.3 & 0.6 & 0.7 & 0.9 & 1.1 & 1.3 \\
+        4 & 0.6 & 0.9 & 1.0 & 1.3 & 1.5 & 1.7 \\
+        5 & 0.8 & 1.2 & 1.4 & 1.7 & 2.0 & 2.3 \\
+        6 & 1.2 & 1.6 & 1.9 & 2.3 & 2.6 & 3.0 \\
+        7 & 1.6 & 2.1 & 2.5 & 2.9 & 3.4 & 3.9 \\
+    \end{tabular}
+    \caption{Comparison of the implementation size (in millions of gates) between ISW$_\ell\circ$DS$_s$ and S5$_{\ell,s}$ applied to a 10-round AES (31k gates), using the implementation given in the wboxkit tool (\url{https://github.com/hellman/wboxkit}), and our S5 implementation (\url{https://github.com/AlexCharles205/S5}).}
+    \label{tab:comparisonISWoDSandS5}
+\end{table}
+
+\paragraph{Lambda security} To achieve the same $\lambda$-security with S5 and ISW$\circ$DS, we need to apply S5$_{\lambda,\lambda-3}$ and ISW$_\lambda\circ$DS$_{\lceil\lambda/3\rceil}$. While the $s$ parameter of ISW$_\ell\circ$DS$_s$ scales better with $\lambda$ than S5$_{\ell,s}$, it becomes greater only for every $\lambda\geq6$.
+
+For instance, to ensure 6-security, S5 needs $s=3$, while ISWoDS only needs $s=2$. However, as can be seen from Table 4, S5 would still be more efficient in practice for any $\ell>2$.
+
+\paragraph{Bit-sliced implementation} In \cite{EC:BirUdo21} is described a bit-sliced implementation of Dummy Shuffling by filling a 64-bit CPU register with one variable from 64 slots. Contrary to ISW$_\ell\circ$DS$_s$, S5$_{\ell,s}$ cannot benefit from this technique due to the interactions of unslotted and slotted variables. However, this bit-sliced slot implementation introduces several weaknesses, as shown in the attacks from \cite{TCHES:GouRivWan20}. To achieve the same speed-up with S5 or ISW$\circ$DS without introducing weaknesses, one can also bitslice the boolean circuit and perform multiple encryptions at the same time.
+%One can also use bit-sliced implementation for any Boolean circuit (including our protections) when doing batch encryptions/decryptions, adding the same speed improvement without introducing any weaknesses.
+
+\paragraph{Conclusion} S5 shows greater efficiency both in practice and theory for a similar level of security against all state-of-the-art non-invasive local attacks. However, both ISW$_\ell\circ$DS$_s$ and S5$_{\ell,s}$ are efficient countermeasures having different characteristics; thus, both should be considered valuable options against non-invasive local attacks in the white-box context, as we have shown that slight differences in structure are enough to create a vulnerability (see \autoref{sec:ISWoDSDSoISW}).
+
+\section{Security analysis}
+\label{sec:securityanalysis}
+
+In this section, we discuss and prove the security of the three combined schemes against the relevant trace-based gray-box attacks, mainly correlation (HODCA) and algebraic (HDDA).
+
+\renewcommand\RC{\pabs{\rC}}
+\renewcommand\RE{\pabs{\rE}}
+
+\paragraph{Algebraic security} First, we reproduce the relevant definitions and results about the Dummy Shuffling from \cite{EC:BirUdo21}.
+The \emph{error} of a Boolean function $f: \field{n} \to \field{}$ is given by $\errf{f}=\min(\pabs{f},\pabs{f\oplus1})/2^n$.
+\begin{definition}
+For an implementation $C: \field{\lx}\to\field{\ly}$, the set $\FUNCSD{d}(C)$ denotes all functions obtained by combining intermediate functions computed in $C$ with a function of degree at most $d$. Elements of this set are Boolean functions $f$ mapping $\field{\lx}$ to $\field{}$.
+\end{definition}
+
+\begin{definition}[Scheme \cite{EC:BirUdo21}]
+	\label{def:scheme}
+	Let $F : \field{\lx} \to \field{\ly}$ be a function. A \emph{scheme $\scheme$ computing $F$} consists of
+	\begin{enumerate}
+		\item an \emph{encoding function} $\Encode(x,\rE): \field{\lx}\times\field{\RE} \to \field{\lxx}$;
+		\item an \emph{implementation} $\Compute(x',\rC): \field{\lxx}\times\field{\RC} \to \field{\lyy}$;
+		\item a \emph{decoding function} $\Decode(y'): \field{\lyy} \to \field{\ly}$. 
+	\end{enumerate}
+%	It is required that for all $\rE\in\field{\RE},\rC\in\field{\RC}$
+% $$\Decode(\Compute(\Encode(x, \rE), \rC)) = F(x).$$
+\end{definition}
+
+% \begin{definition}[Scheme noise \cite{EC:BirUdo21}]
+% Let $S$ be a scheme and $d\geq1$ be an integer. Let $\tau$ be the minimum error among all non-trivial functions from $\Fun^{(d)}(\Compute)$ composed with $\Encode$ for any \textit{fixed} $x=\Tilde{x}\in\F^n_2$:
+% \[
+%     \tau:=min\left\{err\left(f(\Encode(\Tilde{x},\cdot),\cdot)\right) \suchthat f(x,r_c)\in\Fun^{(d)}(\Compute)\{0,1\},\Tilde{x}\in\F^n_2\right\}
+% \]
+% \end{definition}
+\begin{definition}[\errAS{\err}{d} scheme \cite{EC:BirUdo21}]
+Let $\scheme$ be a scheme and let $d \ge 1$ be an integer. Let $\err$ be the minimum error among all non-trivial functions from $\FUNCSD{d}(\Compute)$ composed with $\Encode=\Encode(x,\rE)$ for any \emph{fixed} $x = \tilde{x} \in \field{n}$:
+	\[
+	\err = \min \pset{
+		\errf{
+			\phantom{\big\vert}
+			f(\Encode(\tilde{x}, \cdot), \cdot)
+			\phantom{\big\vert}
+		}~\Bigl\vert~
+		f(x, \rC) \in \FUNCSD{d}(\Compute)\notconst,~~
+		\tilde{x}\in\field{\lx}
+	},
+	\]
+	where the error is computed over $\rE,\rC$.
+	If $\err > 0$, the scheme $\scheme$ is said to be  \emph{degree-$d$ algebraically secure with error $\err$ (\errAS{\err}{d})}.
+\end{definition}
+
+% maybe do not need this
+% \begin{definition}[Impl. noise \cite{EC:BirUdo21}]
+%     Let $C$ be an implementation. For an integer $d\geq 1$, denote by $err_d(C)$ the minimum error of a nontrivial function from $\Fun^{(d)}(C)$:
+%     \[err_d(C):=\displaystyle\min_{f\in\Fun^{(d)}(C)\setminus\{0,1\}}err(f)\]
+% \end{definition}
+
+
+
+% ---------
+
+\subsection{Definitions of schemes}
+
+First, we recall the basic Dummy Shuffling scheme (called ``the evaluation-phase model'', EPM) from \cite{EC:BirUdo21}.
+
+\begin{definition}[Scheme $\schemed$]
+\label{def:scheme-epm}
+Let $C: \F^n_2\rightarrow\F^m_2$ be an implementation and let $s\geq2$. Define the scheme $\schemed(C)$ with the following phases:
+\begin{itemize}
+\item $\schemed.\encode(x, \rE): \F^n_2 \times \F^{|\rE|}_2 \to \F^{\Tilde{n}}_2$ 
+creates extra $s-1$ fully random inputs, derives random shuffling flags $f$ from the input randomness $\rE$, and shuffles all the inputs using these flags (\cf \autoref{subsec:dummyshuffling}). Note $\Tilde{n} = n \times s$.
+%
+\item $\schemed.\compute(x): \F^{\Tilde{n}}_2\rightarrow\F^{\Tilde{m}}_2$ evaluates $C$ at each of the $s$ shuffled inputs (independently) and outputs all the $s$ outputs. Here $\Tilde{m} = m \times s$.
+%
+\item $\schemed.\decode(x,f):\F^{\Tilde{m}}_2\times\F^{|f|}_2\rightarrow\F^m_2$ unshuffles the $s$ outputs from the previous phase using the flags $f$ (which need to be securely passed from the encoding phase) 
+and outputs the right output. This phase is defined solely for correctness and is not covered by the security analysis in \cite{EC:BirUdo21}.
+\end{itemize}
+\end{definition}
+
+Before applying Dummy Shuffling, the circuit needs to be ``refreshed''.
+
+\begin{definition}[Refreshed Circuit]
+\label{def:refreshed-circuit}
+Let $C(x): \field{\lx} \to \field{\ly}$ be a Boolean circuit implementation with at most $\numand$ \textsc{and} gates.
+%and an arbitrary number of \textsc{xor} and \textsc{NOT} gates.
+Define the \emph{refreshed circuit}
+$\Refreshed{C}(x,r): \field{\lx}\times\field{\numand} \to \field{\ly}$ as follows. Replace each \textsc{and} gate $a_k=z_i \cdot z_j$ in $C$, $1 \le k \le \numand$ by the circuit $a'_k = r_k \oplus a_k = r_k \oplus (z_i \cdot z_j)$, where $r_k$ is the $k$-th extra bit; each wire using $a_k$ is rewired to use $a'_k$.
+\end{definition}
+
+In our security proofs, we reduce the new combined schemes to the original Dummy Shuffling scheme $\schemed$, and then apply the main theorem from \cite{EC:BirUdo21}.
+
+\begin{theorem}[\cite{EC:BirUdo21}]
+\label{st:higher-security}
+Let $C$ be an implementation and $s \ge 2$ an integer. The Dummy Shuffling scheme $\scheme = \schemed(\Refreshed{C})$ is \errAS{\err}{d} for any $1 \le d \le s-1$, with $\err \ge 2^{-2d}\cdot(s-d)/s$.
+% \[
+% \err \ge \frac{1}{2^{2d}}\cdot\frac{s-d}{s}.
+% \]
+\end{theorem}
+
+We now formally define the three schemes of countermeasure combinations considered in the paper. The primary purpose of this is to specify the part of the implementation covered by the proof: the operations’ gadgets excluding any shuffling/sharing or decoding operations (in line with the existing state-of-the-art of Dummy Shuffling / ISW). For brevity, we will only describe the main phase ($\compute$) of each scheme.
+
+\begin{definition}[Scheme $\schemess$]
+\label{def:scheme-s5}
+Let $C: \F^n_2\rightarrow\F^m_2$ be an implementation and let $l\ge2, s\ge2$. Define the scheme $\schemess(C)$ with $\schemess.\compute(x,\rC): \F^{\Tilde{n}}_2\times\F^{|\rC|}_2\rightarrow\F^{\Tilde{m}}_2$ as follows.
+%
+The input $x$ consists of $n$ lists of $s+\ell-1$ shares each, as well as $3\numand$ groups of preshuffled shared randomness ($\ell$ bits each). 
+The computation proceeds by applying the $\schemess$ gadgets according to the circuit $C$, using fresh randomness from $\rC$ and the preshared randomness from $x$.
+%Let $C: \F^n_2\rightarrow\F^m_2$ be an implementation and let $\ell\geq2$ and $s\geq2$. We denote three main phases:
+%\begin{itemize}
+%\item $\schemess.\encode(x): \F^n_2 \times \F^{|\rE|} \to \F_2^{\Tilde{n}}$ first performs the same actions as $\schemed.\encode$, i.e., generates $s-1$ random inputs and shuffle them. Then, for each of the $n$ input bit positions it generates $\ell-1$ random shares and adds them to the corresponding bit of each of the $s$ inputs. All these new shares are also included in the output of this phase, which consists in $n$ groups of $\ell-1$ random shares and $s$ shuffled bits each (of which one is the original input bit and $s-1$ are random). We thus have $\Tilde{n} = ns + n(\ell-1) = n(s+\ell-1)$.
+%
+%\item $\schemess.\compute(x,\rC): \F^{\Tilde{n}}_2\times\F^{|\rC|}_2\rightarrow\F^{\Tilde{m}}_2$  applies the $\schemess$ gadgets according to the circuit $C$.
+%
+%\item $\schemess.\decode(x,f):\F^{\Tilde{m}}_2\times\F^{|f|}_2\rightarrow\F^m_2$ decodes the outputs (\cf \autoref{alg:S5decode}), i.e. the the $\Tilde{m}$ bit share variables into the $m$-output bit of $C$, using the flags $f$ of $\schemess.\encode(x)$ to Unshuffle.  \end{itemize}
+\end{definition}
+\begin{remark}
+The S5's \textsc{and} gadget already includes an equivalent of the refreshing; therefore, $\schemess$ is intended to be applied directly to the original circuit $C$, without the refreshing circuit transformation.
+\end{remark}
+
+\begin{definition}[Scheme $\schemedi$]
+\label{def:scheme-di}
+Let $C: \F^n_2\rightarrow\F^m_2$ be an implementation and let $l\ge2, s\ge2$. 
+%The input $x$ is consists of $s$ shuffled tuples of $n$ lists of $\ell$ shares each. 
+%
+Let $C_{ISW}(x,\rC')$ denote the circuit where the gates of $C$ are replaced by the ISW gadgets and $\rC'$ denotes the extra randomness used by these gadgets. Observe that $C_{ISW}$ has $\numand\ell^2$ \textsf{AND} gates, where $C$ has $\numand$ \textsf{AND} gates.
+%
+Define the scheme $\schemedi(C)$ with $\schemedi.\compute(x,\rC): \F_2^{s\ell n+s\numand\ell^2}\times\F^{|\rC|}_2\rightarrow\F_2^{s\ell m}$ in the same way as $\schemed(\Refreshed{C}_{ISW}).\compute$, where an extra randomness $\rC'$ used by $C_{ISW}$ is included (in $s$ copies) in $\rC$. Observe that $\Refreshed{C}_{ISW}$ has input size extended from $\ell n$ to $\ell n + \numand\ell^2$ due to the refresh bits.
+% xxx
+
+% yyy
+%The computation proceeds by evaluating the refreshed circuit $\Refreshed{C_{ISW}}$ to each of the $s$ shuffled inputs (independently) and outputs all the $s$ outputs. 
+
+
+%Let $C: \F^n_2\rightarrow\F^m_2$ be an implementation and let $\ell\geq2$ and $s\geq2$. 
+
+% We denote three main phases:
+%     \begin{itemize}
+%         \item $\schemedi.\encode(x): \F^n_2\rightarrow\F^{\Tilde{n}}_2\times\F^{|r|}_2\times\F^{|f|}_2$ represents the phase where all the $n$ input bit variables of $C$ are encoded (\cf\autoref{alg:S5encode}) into $\Tilde{n}$ shares using the flags $f$, and all $r$ random values used in refresh (\cf\autoref{sec:securityanalysis}) are pre-processed. This is the only phase where the \textit{Shuffle} function is used.
+%         \item $\schemedi.\compute(x,r): \F^{\Tilde{n}}_2\times\F^{|r|}_2\rightarrow\F^{\Tilde{m}}_2$ represents the phase where all the $\Tilde{n}$ shared variables interact using gadgets and the $|r|$ random bits. We are assessing the security of this phase. In this phase, the flags are not used.
+%         \item $\schemedi.\decode(x,f):\F^{\Tilde{m}}_2\times\F^{|f|}_2\rightarrow\F^m_2$ represents the last phase where we decode (\cf\autoref{alg:S5decode}) the $\Tilde{m}$ bit share variables into the $m$ output bit of $C$, using the flags $f$ of $\schemedi.\encode(x)$ to Unshuffle. This is the only phase where the function \textit{Unshuffle} is used.
+%     \end{itemize}
+\end{definition}
+
+\begin{definition}[Scheme $\schemeid$]
+\label{def:scheme-id}
+Let $C: \F^n_2\rightarrow\F^m_2$ be an implementation and let $l\ge2, s\ge2$. 
+%
+Let $C_{DS}(x)$ denote $\schemed(\Refreshed{C}).\compute$, i.e., $s$ independent copies of the refreshed circuit $\Refreshed{C}$ in parallel.
+%
+Define the scheme $\schemeid(C)$ with $\schemeid.\compute(x,\rC): \F_2^{\ell s n} \times \F_2{|\rC|} \to \F_2^{\ell s m}$ being the ISW-protected version of $C_{DS}(x)$, i.e., where each input bit is replaced by $\ell$ shares and each gate is replaced by the corresponding gadget; the randomness $\rC$ is used in the ISW gadgets.
+
+%Let $C_{ISW}(x,\rC')$ denote the circuit where the gates of $C$ are replaced by the ISW gadgets and $\rC'$ denotes the extra randomness used by these gadgets.
+%
+    % Let $C: \F^n_2\rightarrow\F^m_2$ be an implementation and let $\ell\geq2$ and $s\geq2$. We denote three main phases:
+    % \begin{itemize}
+    %     \item $\schemeid.\encode(x): \F^n_2\rightarrow\F^{\Tilde{n}}_2\times\F^{|r|}_2\times\F^{|f|}_2$ represents the phase where all the $n$ input bit variables of $C$ are encoded (\cf\autoref{alg:S5encode}) into $\Tilde{n}$ shares using the flags $f$, and all $r$ random values used in refresh are pre-processed. This is the only phase where the \textit{Shuffle} function is used.
+    %     \item $\schemeid.\compute(x,r): \F^{\Tilde{n}}_2\times\F^{|r|}_2\rightarrow\F^{\Tilde{m}}_2$ represents the phase where all the $\Tilde{n}$ shared variables interact using gadgets and the $|r|$ random bits. We are assessing the security of this phase. In this phase, the flags are not used.
+    %     \item $\schemeid.\decode(x,f):\F^{\Tilde{m}}_2\times\F^{|f|}_2\rightarrow\F^m_2$ represents the last phase where we decode (\cf\autoref{alg:S5decode}) the $\Tilde{m}$ bit share variables into the $m$ output bit of $C$, using the flags $f$ of $\schemeid.\encode(x)$ to Unshuffle. This is the only phase where the function \textit{Unshuffle} is used.
+    % \end{itemize}
+\end{definition}
+
+% ------------------
+
+\subsection{Algebraic security proofs}
+
+Intuitively, algebraic security of all of the combined schemes is ensured by the fact that all of them contain Dummy Shuffling structure inside them, and ISW-like sharing does not compute any new intermediate function of original inputs. For example, the ISW multiplication only algebraically ``leaks'' the product of the original (unshared) intermediates, but this product was already present in the original circuit.
+
+In the following, we present these ideas more formally. The high-level idea is to partition the set of possible inputs of $\compute$ (for each possible fixed input of $\encode$) and randomness into instances of basic Dummy Shuffling circuits. Then, the algebraic error $\tau$ is lower bounded by the minimum error across these instances, as given in \autoref{st:higher-security}.
+
+\begin{proposition}
+\label{st:alg-proof-s5}
+Let $\ell \ge 2, s \ge 2$. Then, for any underlying implementation $C$, the scheme $\schemess$ is \errAS{\err}{d} for all $d$, $1 \le d \le s-1$, with
+$\tau \ge 2^{-2d} (s-d) / s$.
+% \[
+% \tau \ge \frac{1}{2^{2d}}\cdot \frac{s-d}{s}.
+% \]    
+\end{proposition}
+\begin{proof}
+For each input group of shares $x_1,\cdots,x_{\ell-1},x_{\ell,1},\cdots,x_{\ell_s}$, let us consider $x_1,\cdots,x_{\ell-1}$ fixed. 
+This makes the corresponding global input bit (which is also considered fixed by the model) encoded in the Dummy Shuffling manner, in the slotted variables $x_{\ell,1},\cdots,x_{\ell,s}$.
+Furthermore, for each application of the \textsc{and} gadget (\autoref{alg:S5and}), let us consider all the used randomness fixed, except the shared shuffled randomness $R=\text{SSR}_f$, where we fix $R_{i,j}$ for all $i \in (1,\cdots,s),j \in (2,\cdots,\ell-1)$ (i.e., we do not fix $R_{i,1}$). Assuming by induction that both inputs' linear parts are fixed (i.e., $x_1,\cdots,x_{\ell-1},y_1,\cdots,y_{\ell-1}$), it is easy to verify that the output linear part ($z_1,\cdots,z_{\ell-1}$) is also fixed. Furthermore, the output slotted variables $z_{\ell,i}$ would be equal to a quadratic function of $x_{\ell,i}$ and $y_{\ell,j}$, which is equal to $(x_{\ell,i}+c_x)(y_{\ell,j}+c_y)+c_z$ for some $c_x,c_y,c_z$, plus the unfixed $\text{SSR}_f$ variable $R_{i,1}$. This exactly matches the Dummy Shuffling structure with refreshes, up to adding some negations around the gadget (note that the \textsc{xor} gadget also preserves the invariant). We thus obtain the required bound for each assignment of the fixed values and conclude that the bound holds for the full construction.  
+%Partition inputs+randomness into groups of DS-like circuits. Preshuffled randomness makes a refresh.}
+\end{proof}
+
+
+\begin{proposition}
+Let $l \ge 2, s \ge 2$. Then, for any underlying implementation $C$, the scheme $\schemedi$ is \errAS{\err}{d} for all $d$, $1 \le d \le s-1$, with
+$\tau \ge 2^{-2d} (s-d) / s$.
+% \[
+% \tau \ge \frac{1}{2^{2d}}\cdot \frac{s-d}{s}.
+% \]    
+\end{proposition}
+\begin{proof}
+This follows directly from \autoref{st:higher-security}, since Dummy Shuffling is applied on top of (the ISW-protected) implementation. 
+\end{proof}
+
+\begin{proposition}
+Let $l \ge 2, s \ge 2$. Then, for any underlying implementation $C$, the scheme $\schemeid$ is \errAS{\err}{d} for all $d$, $1 \le d \le s-1$, with 
+$\tau \ge 2^{-2d} (s-d) / s$.
+% \[
+% \tau \ge \frac{1}{2^{2d}}\cdot \frac{s-d}{s}.
+% \]    
+\end{proposition}
+\begin{proof}
+The difference between the two compositions (ISW$\circ$DS and DS$\circ$ISW) lies only where the \textsc{and}-refreshes are placed. Letting Ref denote the refresh procedure, which needs to be done before Dummy Shuffling (slotting), we have either ISW$\circ$DS$\circ$Ref or DS$\circ$Ref$\circ$ISW. However, the pure ISW transformation and the pure slotting procedure (making $s$ copies with $s-1$ random inputs and shuffling) commute. Indeed, the considered $\schemeid.\compute$ consists of $s$ copies of the ISW-shared implementation. We can reinterpret it as Dummy Shuffling applied to one of the copies (without adding refreshes). In other words, ISW$\circ$DS$\circ$Ref is functionally the same as DS$\circ$ISW$\circ$Ref. It is thus left to show that ISW$\circ$Ref maintains the property of the refreshed circuit required to show \autoref{st:higher-security}.
+
+We recall briefly that the proof of \autoref{st:higher-security} in \cite{EC:BirUdo21} requires that the copied circuit can be precomposed with a bijection (on the input and randomness) so that the resulting circuit only computes (at most) quadratic functions. This is easy to show due to the refresh procedure applied before ISW. The ISW sharing is applied to the refresh bit of each \textsc{and} gate, effectively transforming it into $\ell$ random shares (in the case of a dummy slot), passed to the input of the slot, and added to the shared output of the corresponding \textsc{and} gate (i.e., SecMult in the shared version). Therefore, the desired bijection can replace the $\ell$ refreshing shares with the result of the refreshing. This would make the result of the refreshing equal to the input of the composition of the circuit and the bijection. Consequently, any further SecMult gadget would only use such composition inputs as arguments and thus only quadratic functions would be computed, concluding the proof. 
+%Similarly to the proof of \autoref{st:alg-proof-s5}, we start by fixing the shares $x_1,\cdots,x_{\ell-1}$ of each of the input share group (i.e., we do not fix $x_{\ell}$. Again, this makes the corresponding global input bit (which is also considered fixed by the model) encoded in the Dummy Shuffling manner, in the slotted variables $x_{\ell},x'_{\ell},\cdots$ where $x,x',\cdots$ refer to the same variable but from different slots.
+
+%The invariant we aim to maintain is slightly weaker: we will allow each $x_i$, $1 \le i \le \ell-1$, to be equal to one of $\{0,1,x_{\ell},x_{\ell}+1\}$. Now, following the SecMult gadget (\NeedAutoRef{SecMult}), it is 
+\end{proof}
+
+%@NEW
+%Merging the section explaining that we ran MaskVerif to prove probing security with the math proof
+
+\subsection{Probing security}
+
+We recall an informal definition of the Strong Non-Interference (SNI) from \cite{CCS:BBDFGS16}. For the full technical definition, we refer the reader to the original paper.
+
+\begin{definition}[SNI \cite{CCS:BBDFGS16}]
+\label{def:sni}
+A gadget is $t$-SNI whenever any $t$ of its wires can be simulated using only its shared inputs, and if its output encoding is uniform and $(t-d)$-wise
+independent even if $d$ shares of each of its inputs are known (for all $d$ such that $0 \le d < t$).    
+\end{definition}
+
+\paragraph{Probing security of ISW\texorpdfstring{$\circ$}{.}DS} Firstly, regarding the Dummy Shuffling countermeasure, security proofs of schemes based on Dummy Shuffling are only valid for the second phase of the algorithm, as described in \autoref{subsec:S5structure}; therefore, we will not prove the first and last phases, as well as the algorithms that generate the randomness, and the encoding and decoding functions.
+
+In \cite{CCS:BBDFGS16}, the authors stated that in the ISW scheme with $\ell$-shares, the SecMult (\autoref{alg:SecMult}) is $(\ell-1)$-SNI. In the case of ISW$_\ell\circ$DS$_s(C)$, since ISW$_\ell$ is applied after Dummy Shuffling, it ensures that ISW$_\ell\circ$DS$_s(C)$ is $(\ell-1)$-probing secure. 
+
+However, it is not clear if DS$_s\circ$ISW$_\ell$ is $(\ell-1)$-probing secure, as ISW$_\ell$ is applied beforehand. Since we showed in \autoref{sec:ISWoDSDSoISW} that it is weaker against higher-order filtering attacks and is less interesting for consideration, we leave the probing security of DS$\circ$ISW as an open question.
+
+%Given a circuit $C$, for ISW$_\ell\circ$DS$_s(C)$, we apply Dummy Shuffling first, creating the three phases depicted in \autoref{def:dummyshufflingphases}. In particular, the evaluation phase applies $C$ on every slot. The only modification is to add unrelated random values to the dummy slots at ever \textsc{and} gates.
+
+%In \cite{CCS:BBDFGS16}, the authors stated that ISW using the $\ell$-bit-shared-input SecMult (\autoref{alg:SecMult}) is $(\ell-1)$-SNI. Applying it to DS$_s(C)$ creates $s$ iterations of the base circuit. After applying ISW$_\ell$ onto these $s$ circuits, we end up with $s$ probing secure circuits. 
+
+%To prove $(\ell-1)$-probing the security of an implementation using S5$_{\ell,s}$ gadgets, we prove it separately for each position of the main slot (due to the symmetry, it is sufficient to consider the case of the first slot being main).
+%To prove $(\ell-1)$-probing the security of an implementation using S5$_{\ell,s}$ gadgets, we can fix the main slot as due to the symmetry, it is sufficient to consider the case of the first slot being main.
+\paragraph{Probing security of S5}
+%
+First, it is essential to note that S5 \textsc{xor}, \textsc{not}, \textit{refresh} and \autoref{alg:S5ssr} are existing schemes proven to be SNI \cite{CCS:BBDFGS16}; thus, we will only prove SNI security of S5's \textsc{and} gadget.
+
+To prove $(\ell-1)$-probing security of S5$_{\ell,s}$ gadgets, we fix the main slot to the first one, which can only lower the scheme's security. By symmetry, evaluating the SNI security by fixing the first slot implies assessing the security of the other $s$ slots.
+%S5$_{\ell,s}$ \textsc{xor} gadget, as it can only lower the security
+If each of these cases does not leak, then any distribution of these cases (in particular, uniform or almost uniform) does not leak as well (when considered over the full implementation).
+
+To this end, we consider the $\schemess$ gadget where the main slot is the first one ($x_{\ell,1}$) and the dummy slot variables $x_{\ell,2},\cdots,x_{\ell,s}$ are refreshed using the shuffled random vectors (see \autoref{alg:S5and}). We then implemented\footnotemark~this variation in the MaskVerif tool \cite{ESORICS:BBCFGS19} and verified the $(\ell-1)$-SNI security of this gadget for $2\le s,\ell \le 7$.
+\footnotetext{\url{https://github.com/AlexCharles205/S5}}
+   
+
+Let us consider the gadget \textsc{and} of S5$_{\ell,s}$ with $\ell$ linear shares and $s$ slots, depicted in \autoref{alg:S5and}. We will fix the main slot to the first one for the reasons mentioned above. We will denote the computations related to the dummy slots by $D$ and the linear part by $L$, where the main slot can be considered a share of the linear part. Therefore, we have the following sets forming a partition of S5, if we do not take into consideration the randomness involved:
+\begin{itemize}
+    \item[]\hspace{-1em} \textit{Inputs:}
+    \begin{itemize}
+        \item $I_L$ contains $x_i,y_i,i\in(1,\cdots,\ell-1)$ and $x_{\ell,1},y_{\ell,1}$ for the main slot.
+        \item $I_D$ contains $x_{\ell,i},y_{\ell,i},i\in(2,\cdots,s)$
+    \end{itemize}
+    \item[]\hspace{-1em} \textit{Intermediate:}
+    \begin{itemize}
+        \item $N_L$ contains the elements $M_{i,j}, x_i\cdot y_j, x_i\cdot y_i$ as well as the elements of the main slot $x_i\cdot y_{\ell,1}, x_{\ell,1}\cdot y_i, x_{\ell,1}\cdot y_{\ell,1}$, for any $i,j\in(1,\cdots,\ell-1), i\neq j$
+        \item $N_D$ contains $x_i\cdot y_{\ell,j}, x_{\ell,j}\cdot y_i, x_{\ell,k}\cdot y_{\ell,j}, M_{i+\ell-1,j}, i\in(1,\cdots,\ell-1), j\in(2,\cdots,s)$
+    \end{itemize}
+    \item[]\hspace{-1em} \textit{Outputs:}
+    \begin{itemize}
+        \item $O_L$ contains $z_i,i\in(1,\cdots,\ell-1)$ and $z_{\ell,1}$ for the main slot
+        \item $O_D$ contains $z_{\ell,i},i\in(2,\cdots,s)$
+    \end{itemize}
+\end{itemize}
+
+\begin{lemma}
+\label{lem:SecMult}
+    The \textit{sub-gadget} taking inputs in $I_L$, intermediate wires in $N_L$, and outputs in $O_L$ constitutes an $(\ell-1)$-SNI gadget.
+\end{lemma}
+\begin{proof}
+    If we take the input of \textbf{Step 1}, which corresponds to the linear shares of S5 input, namely $(x_1,\cdots,x_{\ell-1})$ and $(y_1,\cdots,y_{\ell-1})$, and observe the computations done in this step and \textbf{Step 3}, and consider $(z_1,\cdots,z_{\ell-1})$ its output (without \textsc{xor}ing $M_{i,\ell})$, we obtain exactly the Secure Multiplication algorithm depicted in \autoref{alg:SecMult}, which is a known $(\ell-2)$-SNI gadget \cite{CCS:BBDFGS16}.
+
+    \medskip
+
+    \textit{Reminder :} The \autoref{alg:S5ssr} used in \textit{line 31} of \autoref{alg:S5and} takes as input shuffled random vectors, a list $S$ of $s$ random values such that the one corresponding to the main slot equals zero, and shares each random element of this list using an $(\ell-2)$-SNI refresh gadget over $\ell-1$ shares, resulting in a two-dimensional array $R$. Therefore, for every $i\in(1,\cdots,s)$, we have $\bigoplus_{1\leq j\leq \ell-1}R_{i,j}=S_i$, such that the \textsc{xor} is equal to zero for the value of $i$ corresponding to the main slot.
+
+    \medskip
+
+    By fixing the main slot to the first one, we can also observe that, by including $M_{i,\ell}$ to the output computation, it forms a SecMult algorithm taking inputs in $I_L$, having outputs in $O_L$, and having intermediate values in $N_L$ that is $(\ell-1)$-SNI, since the \textsc{xor}s of Shared Shuffled Randomness (\cf \autoref{alg:S5ssr}) \textsc{xor}s to zero for the main slot. 
+
+\end{proof}
+
+\begin{proposition}
+    S5$_{\ell,s}$ \textsc{and} gadget is $(\ell-1)$-SNI.
+\end{proposition}
+
+\begin{proof} 
+    \textbf{(1):} From \autoref{lem:SecMult}, we can deduce that if the $t$ intermediate wires are only selected amongst $N_L$, and the output wires amongst $O_L$, then it only depends on the inputs in $I_L$, and S5 \textsc{and} gadget is $(\ell-1)$-SNI.
+
+    \medskip
+
+    Now, we prove that the dummy wires do not prevent the $(\ell-1)$-SNI security of S5. For this, we need to show that for any set of $t$ elements of $N$ and any subset $A\subset O$, such that $t+|A|\leq \ell-1$, there exists a subset $B\subset I$ such that $|B|\leq t$, such that the $t$ intermediate variables and the output variables in $A$ can be perfectly simulated from the input variables in $B$.
+
+    \medskip
+
+    Firstly, we can observe that the elements of $O_D$ are refreshed thanks to the \textsc{xor} of Shared Shuffled Randomness (\cf \autoref{alg:S5ssr}), and therefore can be perfectly simulated using random values. So, choosing some elements of $O_D$ does not impact the number of input wires to simulate them.
+    
+    \textbf{(2):} The $|A|$ chosen elements from the output wires only impact the number of input wires necessary to simulate when chosen in $O_L$.
+
+    \medskip
+
+    Now, let's study the case where the $t$ intermediate wires are chosen (partially or totally) amongst $N_D$, which can be decomposed into two groups: the elements of \textbf{Step 2}: $x_i\cdot y_{\ell,j}, x_{\ell,j}\cdot y_i, i\in(1,\cdots,\ell-1), j\in(2,\cdots,s)$, denoted by $N_D^\text{Step2}$; and the elements of \textbf{Step 4}: $M_{i+\ell-1,j}, i\in(2,\cdots,s), j\in(1,\cdots,\ell-1)$ denoted by $N_D^\text{Step4}$.
+
+    We can remark that every element of $I_D$ is refreshed using shared randomness in \textit{lines 1 and 2} of \autoref{alg:S5and}, and therefore can be perfectly simulated.
+
+    Thus in $N_D^\text{Step2}$, to simulate $x_i\cdot y_{\ell,j}$ and/or $x_{\ell,j}\cdot y_i$ for $i\in(1,\cdots,\ell-1),~ j\in(2,\cdots,s)$, we only need their respecting inputs $x_i$ and/or $y_i$. Furthermore, simulating $x_a\cdot y_{\ell,b}$ and $x_a\cdot y_{\ell,c}$ (resp.  $x_{\ell,b}\cdot y_a$ and $x_{\ell,c}\cdot y_a$) for $b\neq c$ requires only the input $x_a$ (resp. $y_a$). 
+    
+    \textbf{(3):} Therefore, given a set of $n$ wires $x_i\cdot y_{\ell,j}$ and/or $x_{\ell,j}\cdot y_i$, we need a number of inputs at most $n$.
+    %to simulate these wires, we need at most one input per $x_i\cdot y_{\ell,j}$ or $x_{\ell,j}\cdot y_i$.
+
+    \medskip
+
+    We can observe that the elements of $N_D^\text{Step4}$ are all refreshed using SSR, and therefore can be perfectly simulated using random data, as \autoref{alg:S5ssr} is an SNI refreshing gadget.
+    
+    \textbf{(4):} Thus, choosing the $t$ intermediate wires amongst $N_D^\text{Step4}$ does not impact the number of input wires to simulate them.
+
+    \medskip
+
+    So, thanks to \textbf{(2)} and \textbf{(4)}, to prove that S5 \textsc{and} gadget is $(\ell-1)$-SNI, we need to prove that for any set of $t$ elements of $N_L\cup N_D^\text{Step2}$ and any subset $A\subset O_L$, such that $t+|A|\leq \ell-1$, there exists a subset $B\subset I$ such that $|B|\leq t$, such that the $t$ intermediate variables and the output variables in $A$ can be perfectly simulated from the input variables in $B$.
+
+    Let $u$ and $v$ be integers such that $0\leq u,v\leq t$ and $u+v=t$. Let us suppose that among the $t$ intermediate wires that we choose in $N_L\cup N_D^\text{Step2}$, $u$ are in $N_D^\text{Step2}$, and $v$ in $N_L$. Thanks to \textbf{(3)}, we know that we will need at most $u$ input nodes to simulate the wires in $N_D^\text{Step2}$. Similarly, since $x\text{-SNI}\implies(x-1)\text{-SNI}$, and with \autoref{lem:SecMult}, we will need at most $v$ inputs to simulate the wires in $N_L$. Therefore, to simulate $t$ wires in $N_L\cup N_D^\text{Step2}$, we will need $i$ inputs, with $\max(u,v)\leq
+    i\leq u+v=t$, as the same input can help simulate two elements of $N_L$ and $N_D^\text{Step2}$.
+    
+    \textbf{(5):} So, thanks to \textbf{(4)}, choosing intermediate wires among $N_D$ can only diminish the number of inputs required to simulate the intermediate wires.
+
+    \medskip
+    
+    \textit{Conclusion:} Thanks to \textbf{(2)}, we know that choosing the output wires only matters when chosen amongst $O_L$. Thanks to \textbf{(5)}, choosing intermediate wires among $N_D$ can only diminish the required inputs to simulate them. In conclusion, since every output and intermediate wire selection only depends on the input wires in $I_L$ to be simulated, the worst case is when we choose the outputs amongst $O_L$ and the intermediate wires amongst $N_L$, which only depends on the inputs $I_L$; and, thanks to \textbf{(1)}, S5$_{\ell,s}$ \textsc{and} gadget is $(\ell-1)$-SNI. 
+
+\end{proof}
+
+\subsection{Haystack cipher: analysis and the challenge}
+\label{subsec:Haystack}
+
+\newcommand{\numrand}{r}
+
+\newcommand{\EncodeHay}{\mathrm{Encode}}
+\newcommand{\Dec}{\mathrm{Decode}}
+
+\newcommand{\Shuf}{\mathrm{Shuffle}}
+\newcommand{\Flags}{\mathrm{Flags}}
+\newcommand{\Unshuf}{\mathrm{Shuffle}^{-1}}
+
+Recently, the authors of \cite{AC:ChaUdo25} proposed the Haystack cipher model. It provides a \emph{necessary} (but not sufficient) baseline security requirement for a masking scheme to be secure in the white-box context. Concretely, a symmetric-key encryption scheme is constructed whose traditional security is closely connected to the security of the masking scheme.
+Roughly speaking, it models the hardness of locating the right share nodes among other computations, also taking into account the complexity of the decoding function of the scheme. Despite the strong restrictiveness of the model (which, in particular, excludes the gadgets from the attack surface), previous masking schemes such as SEL failed this requirement.
+
+In this section, we will create the Haystack cipher representation of S5. 
+The case of ISW$\circ$DS was already considered in  \cite{AC:ChaUdo25}. Then, we will evaluate its Chosen Plaintext Attack (CPA) security, which corresponds to assessing their resistance against non-invasive local attacks.
+Since S5 is not intended to protect against fault attacks, we do not evaluate its Chosen Ciphertext Attack (CCA) security. Indeed, S5 and ISW$\circ$DS suffer from the same weakness as Dummy Shuffling against fault attacks: faulting the dummy slots only impacts the output when that slot is the main one, allowing an attacker to know the subset of traces where that slot is the main one, thus enabling the LDA attack as discussed in \cite{JCEng:GPRW20,AC:ChaUdo25}.
+%For the analysis of the Haystack ciphers for the ISW$\circ$DS countermeasure, we refer to \cite{AC:ChaUdo25}.
+
+The Haystack cipher definition provides a clear and falsifiable security claim, which simplifies further analysis by other researchers, including symmetric-key cryptanalysts. To foster future studies, we will provide a challenge with concrete parameters.
+
+\begin{definition}[Haystack cipher (informal)]
+\label{def:haystack}
+    Let Encode and Decode be the encoding and decoding functions of a countermeasure. The encryption function of a haystack cipher with parameters $r$ and $\vec{k}$ of that countermeasure is given by $E_{\vec{k},r}(p) = \Shuf_{\vec{k}}(\EncodeHay(p)||\$^r)$. Similarly, we can define the decryption function of that haystack cipher, which returns the base value $p$.
+\end{definition}
+
+A Haystack cipher represents a \textit{local observation} of a local attack: the attacker is given all of the shares of a countermeasure, alongside other unrelated nodes, and tries to recover the original shared bit variable. This is reflected by the parameter $r$, which defines the \textit{Hay randomness} that plays the role of the unrelated nodes. Since the positions of the shares amongst the unrelated nodes are unknown, everything is shuffled with the Shuffle function. This permutation is static and fixed per the value $\vec{k}$, which reflects the fact that the node positions of an implementation are fixed throughout the different trace generations.
+
+\paragraph{Chosen Plaintext Attack} Assessing a countermeasure's security against non-invasive local attacks relates closely to evaluating the Chosen Plaintext Attack (CPA) security of its respective Haystack cipher. The CPA security games play as follows:
+\begin{enumerate}[itemsep=.1em]
+    \setcounter{enumi}{-1}
+    \item As an initial step, the parameter $\vec{k}$ is chosen and kept secret, while the structure of the haystack cipher is disclosed to the attacker.
+    \item The attacker can ask for as many encryption queries as they want, obtaining multiple $(n+r)$-bit vectors, with $n$ being the number of shares. The positions of the shares and the Hay randomness are fixed through the vectors, although the attacker does not know their positions, as $\vec{k}$ is secret.
+    \item Once the attacker decides, they will play the game: two encryptions of $p=0$ and $p=1$ will be given to them. The attacker succeeds in the CPA game if they can determine which of the two ciphertexts corresponds to which plaintext $p$ with a probability significantly differing from 1/2.
+\end{enumerate}
+
+For more details on the Haystack construction, we refer to \cite{AC:ChaUdo25}.
+
+
+\paragraph{Haystack ciphers from S5} It is easy to adapt the above definition to define the Haystack-S5 cipher.
+
+\begin{definition}[Haystack-S5]
+\label{def:haystack-s5}
+For integers $s,\ell \in \mathbb{Z}_{>0}$, define
+\begin{multline}
+\EncodeHay^{\text{S5}}_{s,\ell}:~~
+\F_2^n \to \F_2^{n(s+\ell-1)+\epsilon}:~~
+\vec{p} \mapsto
+\vec{f}
+~||~ 
+(\vec{u}_2,\ldots,\vec{u}_{\ell})
+\\
+~||~
+\Shuf_{\vec{f}}(
+\vec{p} + \vec{u}_{2} + \ldots + \vec{u}_{\ell},
+\vec{v}_2,
+\ldots,
+\vec{v}_s),
+\end{multline}
+where each $\vec{u}_{i}, \vec{v}_{j} \in \F_2^n$,
+$2 \le i \le \ell$,
+$2 \le j \le s$,
+is sampled uniformly at random, $\vec{f} \in \F_2^{\epsilon}$ is the shuffling seed sampled uniformly at random.
+Furthermore, define $\text{Haystack}_r\text{-}\text{S5}_{s,\ell}=(E_{\vec{k},s,\ell,r},D_{\vec{k},s,\ell,r})$ as the corresponding Haystack cipher with $r$ random bits and ciphertext size $m=n(s+\ell-1)+\epsilon+r$. In particular,
+\[
+E_{\vec{k},s,\ell,r}(\vec{p}) =
+\Shuf_{\vec{k}}\bigg(
+\vec{\$^r}
+~||~
+\vec{f}
+~||~ 
+(\vec{u}_2,\ldots,\vec{u}_{\ell})
+\\
+~||~
+\Shuf_{\vec{f}}(
+\vec{p} + \vec{u}_{2} + \ldots + \vec{u}_{\ell},
+\vec{v}_2,
+\ldots,
+\vec{v}_s)
+\bigg)
+\]
+\end{definition}
+
+Here, $\Shuf_{\vec{f}}$ represents the dynamic shuffling of S5, which shuffles one true linear share together with dummy variables $\vec{v_i}$. The Haystack cipher, according to \autoref{def:haystack}, performs the static shuffling $\Shuf_{\vec{k}}$ on top of the encoding, together with additional hay randomness. This models the hardness of finding the true share nodes among unrelated computations. The static shuffling permutation is fixed but unknown to the adversary.
+
+%TBD.
+\paragraph{Minimal parameters}
+We now adapt the analysis for DS$+$ISW\footnote{The Haystack ciphers are agnostic of the composition order of DS and ISW, unless one specifically adds the refreshing shares to the ciphertext.} from \cite{AC:ChaUdo25} to the case of S5, with one encrypted bit ($n=1$). We consider the following attacks:
+% AU: I do not know if there are good places in this paper to refer to
+\begin{enumerate}
+    \item HODCA of order $\ell$: guess the positions of all linear shares and one of the shuffling slots. It has complexity proportional to $\binom{m}{\ell-1}\cdot \frac 1s$ (since the slot share has $s$ correct options). We omit the correlation computation cost.
+    \item HDDA of degree $s$ (applied to dummy shuffling as in \cite{EC:BirUdo21}). It has complexity proportional to $\binom{m}{s}^\omega$.
+    \item HOFLDA of order $s$ (\cite{TCHES:ChaUdo24}). The idea is to guess the positions of the slot variables and restrict them to the same constant, followed up by an LDA application. It has complexity proportional to $\binom{m}{s}2^s$.
+    \item LPN with sparse secrets (e.g \cite{sparseLPN}): the complexity is $m^{\ell\cdot\min{(0.93,1-1/s)}}/s$ (see \cite[App.D]{AC:ChaUdo25}). 
+    \item Generic birthday CPA attack on low randomness: complexity proportional to $2^{r/2}$ (see \cite[Prop.2]{AC:ChaUdo25}).
+\end{enumerate}
+
+An interesting observation is that the HOFLDA attack essentially supersedes HDDA. It becomes possible precisely due to the optimization of S5 compared to DS$+$ISW: the slots used in shuffling are not shared linearly, and it is cheaper to fix them using filtering than to attack the scheme algebraically. This essentially equalizes the security value of the two parameters $s$ and $\ell$. However, S5 encoding is much more compact: it has only $s + \ell - 1$ output shares per bit (excluding shuffling information), compared to $s \ell$ for the DS$+$ISW combination. This, in particular, allows more compact ciphertexts deemed to be secure, suggesting security against shorter sliding windows in the trace-based attack.
+
+All these attacks require guessing the positions of either $\ell$ or $s$ shares among all $m$ ciphertext bits. The complexity for this is equal to $\binom{m}{\ell}$ and $\binom{m}{s}$ respectively. This excludes the secondary cost of computing the correlation (HODCA), filtering, and linear algebra (HOFLDA). The summary of the constraints on minimal parameters required to achieve $\lambda$ bits of security is as follows:
+%
+\begin{align*}
+& s \cdot \log_2{\frac{em}{s}} \ge \lambda,&&\text{(HOFLDA)},\\
+&\ell \cdot \log_2{\frac{em}{\ell}} \ge \lambda,&&\text{(HODCA)},\\
+&
+\ell\cdot(\log_2{m})\cdot\min{(0.93,1-1/s)} \ge \lambda,
+&&\text{(LSPN)},\\
+%
+&{m}-n \ge 2 \lambda, &&\text{(Generic birthday)}.
+\end{align*}
+
+%TBD explanation of choices similar to DS+ISW in haystack paper. Refer to table.
+\autoref{tab:minimal-params} provides concrete challenge parameters for the CPA security claim of the symmetric-key Haystack cipher $E_{\vec{k},s,\ell,r}(\vec{p})$. These parameters respect the lower bounds of attack complexity described above. For each target security level, we propose two trade-off points: low protection order and high Hay randomness / ciphertext size, and vice versa.
+This corresponds to the trade-off of the masking protection level versus general circuit obfuscation (against data-dependency analysis): stronger structural analysis reduces the trace window size (the ciphertext size $m$) and thus requires more expensive protection.
+We also propose a conservative set of parameters with $m$ increased by 50\% from the value derived using best current attacks. Its goal is to cover potential minor optimizations of the attacks, for example, clamping \cite[Sec.3.6]{DCC:Dinur19} which allows to reduce the ciphertext by $t$ bits at the cost of $2^t$ factor to the number of queries (a variant of higher-order filtering).
+
+\begin{table}[htb]
+\centering
+\begin{tabular}{C{1cm}C{1cm}C{1cm}R{1.6cm}R{1.6cm}lr}
+\toprule
+$\lambda$ (sec.) & $s$ (slots) & $\ell$ (shares) & $r$ (Hay~rand.) & $m$ (ct.~size) %& Slowdown
+& Comment & $|C_{AES}|$ \\
+\toprule
+% DS+ISW from haystack
+% 32 & 2 & 11 & 58 & 80 & $\times$\num{280} & Toy instance\\
+% 64 & 4 & 16 & 64 & 128 & $\times$\num{1400}& Practical challenge \\
+% 80 & 5 & 18 & 110 & 200 & $\times$\num{2800}& Minimal security \\
+% 128 & 8 & 31 & 8 & 256 & $\times$\num{10600}& Hard, compact \\
+% 128 & 7 & 23 & 351 & 512 & $\times$\num{5600}& Hard, expanded\\
+% S5
+32 & 6 & 8 & 66 & 80 & Toy instance & 5M\\
+32 & 4 & 5 & 1015 & 1024 & Toy instance & 1.8M\\
+64 & 10 & 14 & 176 & 200 & Practical challenge & 19.5M \\
+64 & 7 & 9 & 1008 & 1024 & Practical challenge & 6.9M \\
+80 & 14 & 18 & 168 & 200 & Minimal security & 40.4M\\
+80 & 9 & 11 & 1004 & 1024 & Minimal security & 11.8M \\
+128 & 20 & 26 & 338 & 384 & Hard instance & 108.7M\\
+128 & 16 & 19 & 989 & 1024 & Hard instance & 50.0M\\
+\bottomrule
+\end{tabular}
+\caption{Proposed cryptanalysis challenges for Haystack-S5, $m=s+\ell+r$. The table shows the aggressive variant. For the conservative choice, increase $m$ by 50\% (and set $r=m-s-\ell)$, similarly to \cite{AC:ChaUdo25}. $|C_{AES}|$ shows estimated gate count for full AES-128 instance protected with these parameters (see \autoref{subsec:s5-vs-iswods}, using \num{19284} XOR gates and \num{6240} AND gates).
+%Slowdown benchmark is based on $s,\ell$ in the example 2-round AES circuit from \texttt{wboxkit}.
+% AU: I guess we have no time to do slowdown estimation?
+}
+\label{tab:minimal-params}
+\end{table}
+
+
+%\FloatBarrier
+
+\subsection{Experimental verifications}
+
+Additionally, we provided an experimental pipeline in our source code\footnotemark, which runs the different non-invasive local attacks from the literature (see \autoref{subsec:Attacks}) against the various state-of-the-art countermeasures (cf \autoref{subsec:maskingschemes}), including the one presented in this paper.
+\footnotetext{
+\url{https://github.com/AlexCharles205/S5}
+}
+\begin{itemize}
+    \item \textbf{Toy AES.} To drastically reduce the time required to mount non-invasive local attacks while remaining in a real case scenario, we built a toy AES. The toy AES is an eight-bit to eight-bit algorithm that computes an AES Sbox, followed by adding a constant key byte \textsc{xor} and executing another AES Sbox.
+    \item \textbf{Increasing the entropy:} An 8-bit input AES would only have 256 different inputs, which would result in only 256 different possible traces. The Toy AES is fed with two additional input bytes, which only impacts the Pseudo Random Number Generation of the various countermeasures.
+    \item \textbf{Ensuring the attack potency:} Various countermeasures are applied to Toy AES to evaluate the effectiveness of the different attacks. For instance, we show that the ISW masking scheme thwarts DCA and is weak against LDA. To optimize the code, the different attacks only search for the key byte present in the toy AES, returning whether they found it or not.
+    \item \textbf{S5 and ISW$\circ$DS assessment:}  S5$_{3,3}$ and $\text{ISW}_3\circ\text{DS}_3$ are being applied to the Toy AES, and we demonstrate that they thwart every attack in the literature, particularly FLDA, HDDA$_2$, and HODCA$_2$.
+    \item \textbf{In-practice example:} Lastly, we applied S5$_{3,3}$ and $\text{ISW}_3\circ\text{DS}_3$ on a 10-round AES. After 130 min in parallel over 29 threads (resp. 157 min over 60 threads), we showed that HDDA$_2$ and HODCA$_2$ were unable to break S5$_3$ (resp. ISW$_3\circ$DS$_3$).
+\end{itemize}
+
+\autoref{tab:AttacksOnCountermeasures} shows the different attacks conducted on the various countermeasures in the literature. The experiments were performed on an AMD EPYC 3.2 GHz CPU with 1 TiB of RAM running Ubuntu 22.04 (less than 100 GiB were used), using SageMath 10.9 \cite{sagemath} with Python 3.12.13 for attacks and PyPy 7.3.20 (Python 3.11.13) for circuit generation. We do not claim that the various attack implementations are the most efficient; however, we demonstrate here that they perfectly follow the theory by either breaking known schemes or not, while failing to break our countermeasures. The attacks are run over different window sizes depending on the implementation to ensure their success. The Exact matching attack and the DCA attack, which do not require a sliding window, are run over 40 traces. Lastly, the difference in the timings of the attacks is heavily dependent on the window sizes and the size of the implementation, which is why the timings of attacks are larger on ISW$\circ$DS than on S5.
+
+\begin{table}[htbp]
+    \centering
+    {
+    \setlength{\tabcolsep}{4.6pt}
+    \begin{tabular}{llllllll}
+        \textbf{Scheme}   & Reference & Exact   & DCA     & LDA & FLDA & HODCA$_2$ & HDDA$_2$ \\
+        Clear    & \text{N/A} & \CheckM12ms & \CheckM~640ms & \CheckM~132ms & \CheckM~70ms & \CheckM~734ms & \CheckM~596ms \\
+        ISW$_2$  & \cite{C:IshSahWag03} & \Cross~265ms & \Cross~13s & \CheckM~837ms & \CheckM~18s & \CheckM~52s & \CheckM~11s \\
+        ISW$_3$  & \cite{C:IshSahWag03} & \Cross~301ms & \Cross~16s  & \CheckM~1s & \CheckM~22s & \Cross~\,450s & \CheckM~15s \\
+        BU       & \cite{AC:BirUdo18} & \Cross~840ms & \CheckM\,182s & \Cross~ 6s  & \CheckM~95s & \CheckM~198s      & \CheckM~35min \\
+        SEL$_{2,2}$& \cite{TCHES:SekEisLis21} & \Cross~600ms & \Cross~685ms & \Cross~ 4s  & \CheckM~336s & \CheckM~190s     & \CheckM~17min \\
+        ISW$_3\circ$DS$_3$ & \autoref{sec:ISWoDSDSoISW} & \Cross~1s & \Cross~25min  & \Cross~ 8s  & \Cross~496s  & \Cross~ 13min & \Cross\hspace{5
+        pt}59min  \\
+        S5$_{3,3}$ & \autoref{sec:S5} & \Cross~354ms & \Cross~458s & \Cross~ 3s  & \Cross~171s  & \Cross~ 233s & \Cross\hspace{5
+        pt}20min \\
+    \end{tabular}
+    }
+    \caption{Success and timing of the different attacks mounted on state-of-the-art countermeasures applied on Toy AES. Clear corresponds to applying no countermeasure. \CheckM~indicates the attack succeeded to recover the key, \Cross~indicates that it failed : all the attack success followed the theory, and got defeated by our countermeasures. The different window sizes used in our attacks can be found in GitHub repository: \url{https://github.com/AlexCharles205/S5}.
+    }
+    \label{tab:AttacksOnCountermeasures}
+\end{table}
+
+
+\section{Conclusion}
+    The filtering attack of \cite{TCHES:ChaUdo24} left no viable countermeasures against the non-invasive local attacks. In this article, we provided two new viable options by extending the work of \cite{EC:BirUdo21}, effectively thwarting each of such attacks in the literature.
+
+    While resisting non-invasive local attacks is a great step towards a secure white-box countermeasure, the question of local attacks has not yet been completely answered. Indeed, as highlighted by the authors of \cite{AC:ChaUdo25}, invasive local attacks, also known as fault attacks, are still a real threat in the white-box setting, and our countermeasures are not secure against them. Furthermore, other types of attacks in the white-box setting, such as data dependency analysis \cite{TCHES:TGCX23}, can also be mounted against an implementation applying only our schemes. Lastly, the Dummy Shuffling supposition of \cite{EC:BirUdo21} that only the second evaluation phase is secure is a strong assumption. While it effectively carries a lot of security and fits the Haystack local attack model of \cite{AC:ChaUdo25}, the first input-encoding phase which contains the Pseudo-Random Number Generation and the flag derivation could be subject to future attacks and need to be studied in future works.
+
+\section*{Acknowledgments}
+We would like to thank the anonymous reviewers and the shepherd for their useful comments and suggestions. 
+This research was funded in part by the Luxembourg National Research Fund (FNR), by the project CryptoFin C22/IS/17415825, it is in the scope of grant reference NCER22/IS/16570468/NCER-FT, and in part by the project PQseal C24/IS/18978392.

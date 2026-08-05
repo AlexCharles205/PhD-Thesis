@@ -1,0 +1,45 @@
+\section{Introduction}
+\label{sec:intro}
+
+The attacker's possibilities in white-box attacks are deep and broad, resulting in unclear definitions of attackers and countermeasure security statements. In \cite{AC:BirUdo18}, the authors tried to classify the attacks and countermeasures in two categories: \textit{structure hiding} and \textit{value hiding}. The former encapsulates preventing an attacker from understanding the cryptographic implementation's code and structure. At the same time, the latter represents the inability of an attacker to access the sensitive intermediate information from the implementation. However, no precise definition was given.
+
+To clarify the attacker possibilities and to simplify countermeasure studies, we propose in this work the first mathematical model for the \textit{value hiding} and consider white-box attacks that work without any knowledge of the obfuscated implementation structure and their associated countermeasures, which can also be called \textit{trace-based} or \textit{automated} attacks. Such attacks are often attempted first, as they do not require human effort; therefore, any white-box countermeasure must thwart them. We also emphasize that our work is not limited to cryptographic primitives, but to all stateless software implementations.
+
+\if\Draft1
+%{I don't like this next paragraph. I feel like it should be in the introduction.}
+Given an obfuscated implementation, an attacker can observe an obfuscated state in the white-box setting. The implementation is insecure if the attacker can decrypt any state to the input or a part of it. In the Haystack model, we consider any state as an encryption of the input and assess its validity in the Chosen Plaintext / Ciphertext Attack models. Therefore, a secure implementation in this model avoids the previously mentioned problem.
+\fi
+
+
+%{something along the lines of:
+%why is it important to protect main computations (why is it ok to ignore input-encoding / output-decoding / prng / etc.)? these parts are independent of the circuit being protected (other than maybe its size), thus circuit-specific attacks do not apply to it; reducing full obfuscation to obfuscation of these circuit-independent parts would also be a great achievement.
+%}
+
+%{Maybe less white-box but more cryptographic obfuscation. Our approach is generic, white-box is just a good example/benchmark with clear security goals.}
+
+%{I tried to resolve this issue.}
+
+\paragraph{Our contribution}
+%
+\emph{(Haystack ciphers)} Our key contribution is the first security model for white-box countermeasures based on classic security notions in symmetric-key cryptography. For a given countermeasure, we define a corresponding symmetric encryption scheme, which we name a \emph{haystack cipher}. The key observation is that classic security notions for such schemes very closely encompass the automated white-box attacks that we aim to formalize. More precisely, \emph{indistinguishability under chosen-plaintext attacks} (IND-CPA) of the haystack cipher establishes security against trace-based attacks; \emph{indistinguishability under chosen-ciphertext attacks} (IND-CCA) establishes security against a wide range of fault-injection attacks. %In all these attacks, the adversary focuses on a small part of the implementation, hence we call them \emph{local attacks}.
+
+
+%This allows us to formally define the attacker's capabilities based on Chosen Plaintext Attacks (CPA) and Chosen Ciphertext Attacks (CCA) attack models. Given a local white-box countermeasure, we can represent it as a haystack cipher, and study its CPA resistance, corresponding to the \textit{trace-based} or \textit{automated} attacks of the literature. Similarly, we can study its CCA resistance, corresponding to the fault attacks of the literature.
+
+%%{proofs is really weird wording} 
+%\emph{(Proofs of the state-of-the-art)} Using this newly introduced model, we define the Haystack cipher of every white-box countermeasure in the literature and study their resistance in the CPA model, proving the efficiency of state-of-the-art attacks.
+%{To long maybe ?}
+\emph{(Trace-based attacks in the CPA model)} We define the Haystack ciphers of the countermeasures of the literature that aim to protect against the trace-based attacks, \eg attacks that do not rely on the analysis of the structure of the implementation, but solely on the information present in traces in an automated manner. To give a practical example of our model, we start by covering the linear decoding attack \cite{cryptoeprint:GPRW} against the ISW masking scheme \cite{C:IshSahWag03} and the code-based countermeasures \cite{TCHES:WMCS20}. %We then continue by assessing the SEL masking scheme \cite{TCHES:SekEisLis21} and its combination with ISW, and show its irrelevance in the white-box model, as it was theorized in \cite{EPRINT:ChaUdo25}.
+Similarly, we cover the dummy shuffling countermeasure and its public version, and study its minimal parameters required to achieve $\lambda$ bits of security when combined with ISW, following our work of \autoref{chap:S5}. Lastly, we acknowledge the viability and downsides of an FHE-based scheme in the CPA Haystack model.
+
+\emph{(Fault attacks in the CCA model)} We propose a first formal study of the fault attacks in the white-box model, assessing side-channel fault attacks and countermeasures and presenting new white-box fault attacks. Extending the work of \cite{cryptoeprint:GPRW}, we prove that an attacker can remove the pseudo-random data of an implementation in a complexity that depends on the countermeasure employed. We also demonstrate that forgery attacks in the CCA model represent undetected faults, such as ineffective fault attacks like SIFA \cite{TCHES:DEKMMP18}, and must be prevented.
+%{not necessary, forgery means just going undetected, basic DFA is based on forgery because there's no detection at all}%{Better ?}
+We proposed new white-box fault attacks to remove the redundancy of correcting schemes using a multi-persistent fault attack (MPFA) and to break any code-based countermeasure using linear fault recoding (LFR) by injecting faults that depend on the observed linear structure of the encoded output.
+
+\paragraph{Limitations} While our model gives a great understanding of adversary abilities and exposes necessary conditions for a countermeasure to be secure in the white-box setting, it does not prove the total security of an implementation in the white-box model. Firstly, our model does not assess implementation structure analysis tools and countermeasures. Furthermore, a Haystack cipher is defined on its decoding function, while its gadgets are also essential to secure \cite{CCS:BBDFGS16,EC:BirUdo21}. For instance, we showed in \autoref{sec:ISWoDSDSoISW} that it is possible to attack the gadget randomness of a composition of countermeasures in white-box.
+
+%{necessary but not sufficient condition.}
+%{gadgets internals? possible to some extent. Our idea is that the main attacks on the haystack ciphers would be the ones that countermeasures aim to prevent in the first place and thus also provably prevent them in gadgets. This does not rule out all issues but is a good baseline requirement which many previous schemes miss. Also battle-tests surviving schemes (DS/S5).}
+
+% =============================
+% =============================

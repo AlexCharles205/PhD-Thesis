@@ -1,0 +1,38 @@
+\label{chap:FLDA}
+
+\subimport{}{macros.tex}
+
+\def\CPF{1}
+\def\Draft{0}
+\def\Outline{0}
+\def\Cut{0}
+
+In this chapter, I will present the paper \cite{TCHES:ChaUdo24} published at CHES 2024. In this work, we propose another attack on the SEL$_{\ell,d}$ masking scheme that has a polynomial complexity that does not depend on the number of linear shares $\ell$ or the degree $d$. We demonstrate both theoretically and in practice that this attack, which we have named FLDA, outperforms every other state-of-the-art attack, as shown in \autoref{tab:FLDArecap}. FLDA is so efficient that it makes the SEL masking scheme insecure on its own, which raises the need for new countermeasures that we address in \autoref{chap:S5}.
+
+In addition, we propose several optimizations for linear algebraic attacks, including redundant node removal (RNR), optimized parity check matrix usage, and chosen-plaintext filtering (CPF), which significantly improves the performance of the security evaluation of white-box implementations.
+
+\begin{table}[htbp]
+    \centering
+    \begin{tabular}{lllc}
+        Attack & Reference & Time, $O(\cdot)$ & Traces, $O(\cdot)$ \\
+        \midrule       
+        HODCA    & \cite{COSADE:BRVW19}      & $|\K|T_{\ell}\W^{\ell}$              & $T_{\ell}$ \\
+        HDDA     & \cite{JCEng:GPRW20}       & $|\K|\W^{d\omega}$                   & $\W^d$\\
+        HDDA     & This \autoref{chap:FLDA}  & $\mathcal{W}^{d\omega} +|\mathcal{K}|\mathcal{W}^{d}$  & $\mathcal{W}^d$ \\
+        WBLPN    & \autoref{chap:WBLPN}      & $|\K| \W^{\omega-1} c_d' c_d^{\W}$   & $\W c_d'$\\
+        FLDA     & This \autoref{chap:FLDA}  & $\W^{\omega+1}+|\K|\W$                 & $\W$  \\ 
+    \end{tabular}
+    \caption{Summary of time and trace complexity of local white-box attacks against the SEL$_{\ell,d}$ masking scheme, with $\ell$ and $d$ denoting the numbers of linear and nonlinear shares respectively; $\W$ is the subset size; $\omega\approx2.8$ is the matrix multiplication exponent; ; $|\K|$ is the number of selection functions ($\ge4096$ for the AES); $c_d=(1-2^{-d})^{-1}$, $c'_d=\frac{-\ln{(1-2^{-d})}}{(1/2-2^{-d})^2}.$
+    }
+    \label{tab:FLDArecap}
+\end{table}
+\pagebreak
+
+\myminitoc
+
+\subimport{}{0Introduction.tex}
+\subimport{}{1FLDA.tex}
+\subimport{}{2Optimizations.tex}
+\subimport{}{3CPF.tex}
+\subimport{}{4HOF.tex}
+\subimport{}{5Conclusion.tex}

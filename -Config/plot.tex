@@ -1,0 +1,72 @@
+% -----------------------------------------------------
+% -----------------------------------------------------
+
+\ChapDef{intro}{Introduction (en Français)}
+\if\showIntro1
+    \if\showFRtranslation1
+        \ChapterImport{intro}{1_IntroFR}
+    \fi
+\fi
+
+\ChapDef{intro}{Introduction}
+\if\showIntro1
+    \ChapterImport{intro}{2_Intro}
+\fi
+
+\ChapDef{prelim}{Preliminaries and Framework}
+\if\showPrelim1
+    \ChapterImport{prelim}{3_Technical_Background}
+\fi
+
+\ChapDef{WBLPN}{LPN-based Attacks in the White-box Setting}
+\if\showWBLPN1
+    \ChapterImport{WBLPN}{4_WBLPN}
+\fi
+
+\ChapDef{FLDA}{White-box filtering attacks breaking SEL masking scheme}
+\if\showFLDA1
+    \ChapterImport{FLDA}{5_FLDA}
+\fi
+
+\ChapDef{S5}{S5: Combining white-box countermeasures to resist state-of-the-art attacks}
+\if\showSSSSS1
+    \ChapterImport{S5}{6_S5}
+\fi
+
+\ChapDef{Haystack}{Haystack ciphers: White-box countermeasures as Symmetric encryption}
+\if\showHaystack1
+    \ChapterImport{Haystack}{7_Haystack}
+\fi
+
+\ChapDef{Conclusion}{Conclusion}
+\if\showConclusion1
+    \ChapterImport{Conclusion}{8_Conclusion}
+\fi
+
+% -----------------------------------------------------
+% -----------------------------------------------------
+
+%\PartDef{str}{Structural and Decomposition Cryptanalysis}
+%\import{Intros/}{str.tex}
+
+% \ChapDef{feistel}{Structural Cryptanalysis of Feistel Networks}
+% \if\showFeistel1
+%     \ChapterImport{feistel}{9strFeistel}
+% \fi
+
+% -----------------------------------------------------
+% -----------------------------------------------------
+
+\bibliographystyle{alpha}
+\bibliography{abbrev3,biblio,crypto}
+
+% -----------------------------------------------------
+% -----------------------------------------------------
+
+% \appendix
+% \include{Appendices/AppendixA}
+
+% -----------------------------------------------------
+% -----------------------------------------------------
+
+\printindex

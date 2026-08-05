@@ -1,0 +1,33 @@
+\section{Thesis Overview}
+\label{sec:ThesisOverview}
+
+The thesis chronologically follows the four different works I completed in collaboration with my friend and colleague, Aleksei Udovenko.
+
+
+\paragraph{\autoref{chap:TechnicalBackground}:} In this chapter, I will introduce the state-of-the-art of local attacks and countermeasures in white-box cryptography as of 2022. I will begin by introducing the mathematical and provable concepts of symmetric cryptography that will be used throughout this dissertation. I will then teach the key concepts of the white-box cryptography model, its theoretical aspects, and its applications in the real world. Finally, I will present the various local attacks against the state-of-the-art, their associated countermeasures, and the concepts of provable security.
+\vspace{-.4em}
+
+\paragraph{\autoref{chap:WBLPN}:} My thesis started in 2022, one year after the presentation of the SEL masking scheme, which was the primary countermeasure against local attacks at that time. Assessing its security was an important subject. In \autoref{chap:WBLPN}, I will present our paper, "LPN-based Attacks in the White-box Setting," which was presented at the Cryptographic Hardware and Embedded Systems (CHES) 2023 conference \cite{TCHES:ChaUdo23}. In this paper, we demonstrate a vulnerability in the SEL masking scheme.
+
+Indeed, we studied the relationship between the security of these and related schemes and the Learning Parity with Noise (LPN) problem, and proposed a new local attack by applying an LPN-solving algorithm to white-box implementations. The attack effectively exploits strong linear approximations of the masking scheme and, thus, can be seen as a combination of the DCA and LDA techniques. Unlike previous attacks, the complexity of this algorithm depends on the approximation error, thereby allowing new practical attacks on masking schemes that previously resisted automated analysis. We demonstrated it theoretically and experimentally, exposing multiple cases where the LPN-based method significantly outperforms the LDA and DCA methods, including their higher-order variants.
+\vspace{-.4em}
+
+\paragraph{\autoref{chap:FLDA}:} One year later, we found another vulnerability in the SEL masking scheme, which led to a new class of attacks that I will present in \autoref{chap:FLDA}, a paper published at the same conference the following year, CHES 2024 \cite{TCHES:ChaUdo24}, "White-box filtering attacks breaking the SEL masking scheme."
+
+This new white-box attack technique, called \emph{filtering}, can be combined with any other local attack method. Filtering the traces based on the value of an intermediate variable in the implementation fixes a share of a sensitive value and degrades the security of the involved masking scheme.
+
+Coupled with LDA (filtered LDA, FLDA), this leads to an attack that defeats the SEL masking scheme of arbitrary degrees and numbers of linear shares with quartic complexity. At the time, the best attacks had exponential complexities in the degree (higher degree decoding analysis, HDDA), in the number of linear shares (higher-order differential computation analysis, HODCA), or the window size (white-box learning parity with noise of the previous \autoref{chap:WBLPN}, WBLPN).
+\vspace{-.4em}
+
+\paragraph{\autoref{chap:S5}:} The filtering attack presented in \autoref{chap:FLDA} broke the last viable masking scheme, which resisted both computational and algebraic attacks, raising the need for new countermeasures. In this chapter, I will present a previously unpublished result, "S5: Combining white-box countermeasures to resist state-of-the-art attacks," that studies the combination of Dummy Shuffling with the ISW masking scheme, as theorized in \cite{EC:BirUdo21}, and proposes a new countermeasure against local attacks called S5, that will be published at th conference CHES 2026.
+
+We propose the first formal study of the combinations of existing countermeasures, demonstrating that applying Dummy Shuffling followed by ISW masking to a circuit provides algebraic, correlation, and filtering security—necessary conditions to withstand state-of-the-art automated attacks. We also demonstrate that applying these two countermeasures in the opposite order results in a significantly stronger higher-order filtering (HOF) attack, underscoring the importance of the order of application for the combined countermeasures.
+
+We also propose a new masking scheme called \textit{S5}, which stands for Semi-Shuffled Secret Sharing Scheme. This scheme merges Dummy Shuffling and ISW into a single countermeasure more efficiently than direct composition.
+\vspace{-.4em}
+
+\paragraph{\autoref{chap:Haystack}:} In white-box cryptography, the attacker has considerable capabilities that are hard to assess. In this \autoref{chap:Haystack}, I will present a work that was published at the Asiacrypt 2025 conference \cite{AC:ChaUdo25}, "Haystack ciphers: White-box countermeasures as Symmetric encryption," in which we propose a new model for local attacks in white-box cryptography.
+
+We propose the Haystack ciphers, a new representation of white-box countermeasures as symmetric-key cryptographic ciphers. We show that their \emph{chosen-plaintext (IND-CPA)} security is closely related to the resistance of the countermeasures against trace-based attacks, and that their \emph{chosen-ciphertext (IND-CCA)} security is related to the fault attacks in the white-box model. This representation presents explicit and necessary security claims for white-box countermeasures to be secure against automated attacks that can be executed without human intervention. Haystack ciphers present new challenges for symmetric-key cryptanalysts.
+
+We review the white-box literature under our model and bridge the gap between white-box and fault attacks, which are extremely powerful but have only been partially considered in the white-box literature thus far. We study known fault protections from the side-channel literature and present new fault attacks in the white-box setting, which raises the need for and shapes the requirements of future secure countermeasures against fault attacks.

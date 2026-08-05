@@ -1,0 +1,48 @@
+\section{Introduction}
+%TODO:
+%FLDA contradicts the security proof of SEL ?
+%Complexity of LDA ?
+
+In this work, we present \textit{filtering}, a new methodology that can be coupled with any other local attack. Filtering is a preprocessing step that can be applied before executing another attack. It has the effect of fixing an intermediate value in the implementation. For masking schemes, this leads to nullifying (at least) one of the monomials of the decoding polynomial. For instance, if the filtering methodology is used against the SEL masking scheme, it removes the decoding function's nonlinear monomial, making it linear and vulnerable to the LDA attack. 
+
+Our attacks do not contradict the security proof of the SEL scheme, since they are outside of the existing model of algebraic attacks. On the other hand, filtering particularly exploits the key idea of the SEL masking scheme: using only a single nonlinear monomial and not splitting its variables linearly. It follows that neither BU-masking nor SEL-masking can be used securely and must be combined with a linear masking scheme, such as ISW. Unfortunately, such combinations do not yet have security proofs, and our results emphasize the need for their analysis, which we provided the following year in the work presented in \autoref{chap:S5}. 
+A more detailed discussion on countermeasures against FLDA is given in \autoref{sec:HOfiltering} and in \autoref{sec:conclusions}.
+
+\paragraph{Our contribution}
+\emph{(Filtering and Filtered LDA)} The main contribution of this paper is the \emph{filtering} methodology
+, which consists of nullifying a \textit{node} by choosing all the traces where it is equal to zero to reduce the security of the countermeasure.
+Most notably, applying it with the Linear Decoding Attack (LDA) \cite{JCEng:GPRW20} yields an attack that we refer to as \emph{Filtered Linear Decoding Analysis} (FLDA). We show both theoretically and in practice that it breaks the SEL masking scheme in polynomial-time complexity independently of its degree or number of linear shares, making it the best attack against this 
+countermeasure regarding traces and time it requires. We recall that every previous attack is exponential in at least one of the parameters.
+
+\emph{(Optimizations of algebraic attacks)} 
+In the first part of this section, we show that using the parity check matrix in the LDA attack gives an optimization reducing its time complexity from $\bigO(\W^\omega+|\K|\W^2)$ to $\bigO(\W^\omega+|\K|\W)$, with $\omega$ the \textit{matrix multiplication exponent}. In the second part, we observe that LDA and its derivatives only depend on the \emph{span} of the vectors of a given window. Therefore, we propose an algorithm (redundant node removal, RNR) that removes all redundant nodes from traces (within a given distance), allowing us to perform sliding window algorithms through fewer and only relevant nodes. Finally, we propose a general technique based on chosen-plaintext traces (chosen-plaintext filtering, CPF), which allows for a significant reduction in the cost of testing a large number of selection vectors. These techniques significantly boost the speed of the assessment process of white-box implementations. \autoref{tab:recap} compares the time and space complexities of the attacks from the literature with our improvements against ISW and SEL masking schemes.
+
+\begin{table}[htbp]
+    \caption{Summary of time and trace complexity of relevant trace-based white-box attacks for a window of size $\W$; $\omega\approx2.8$ is the matrix multiplication exponent; $\ell$ and $d$ denote the numbers of linear and nonlinear shares respectively; $|\K|$ is the number of selection functions ($\ge4096$ for the AES); $g$ is the number of selection function groups (16 for the AES, see \autoref{sec:CPF}); $\tau$ is the fraction of the points of interest among all nodes (3\,-\,5\% for CPF-LDA and 0.1\,-\,0.3\% for CPF-FLDA); $c_d=(1-2^{-d})^{-1}$, $c'_d=\frac{-\ln{(1-2^{-d})}}{(1/2-2^{-d})^2}.$
+    }
+    \label{tab:recap}
+    \centering
+    \begin{tabular}{llllc}
+        Target         & Attack   & Reference              & Time, $\bigO(\cdot)$        & Traces, $\bigO(\cdot)$ \\
+        \midrule
+        ISW$_{\ell}$   & LDA      & \cite{AC:BirUdo18}     & $\W^{\omega}+|\K|\W$        & $\W$  \\
+                       & LDA      & \autoref{subsec:LDA}   & $\W^{\omega}+|\K|$          & $\W$  \\
+                       & CPF-LDA  & \autoref{alg:cpf-lda}  & $\W^{\omega}g + |\K|\tau$   & $\W g$  \\[0.5em]
+                       
+        SEL$_{\ell,d}$ & HODCA    & \cite{COSADE:BRVW19}   & $|\K|T_{\ell}\W^{\ell}$     & $T_{\ell}$ \\
+                       & HDDA     & \cite{JCEng:GPRW20}    & $|\K|\W^{d\omega}$          & $\W^d$\\
+                       & HDDA     & \cite{AC:BirUdo18}     & $\W^{d\omega} +|\K|\W^{2d}$ & $\W^d$\\
+                       & HDDA     & \autoref{subsec:LDA}   & $\W^{d\omega} +|\K|\W^{d}$  & $\W^d$\\
+                       & WBLPN    & \cite{TCHES:ChaUdo23}  & $|\K| \W^{\omega-2} c_d' c_d^{\W}$ & $\W c_d'$\\
+                       & FLDA     & \autoref{subsec:FLDA}  & $\W^{\omega+1}+|\K|\W$      & $\W$  \\
+                       & CPF-FLDA & \autoref{alg:cpf-flda} & $\W^{\omega+1}g + |\K|\W\tau$
+                       & $\W g$
+    \end{tabular}
+\end{table}
+
+\emph{(Other filtered attacks and discussion)}
+We present the higher-order filtering, which fixes multiple values in the implementation at once. We then discuss the combination of filtering and higher-order filtering with other attacks and possible countermeasures.
+
+\if\Outline1
+\paragraph{Outline} After fixing notations and in \autoref{sec:preliminaries} and presenting in more detail previous attacks and masking schemes in \autoref{sec:PreviousWorks}, we start by presenting the filtering methodology and FLDA, together with its analysis and benchmarks, in \autoref{sec:FLDA}. Then, in \autoref{sec:optimization}, we develop new optimizations of algebraic white-box attacks, including the use of the parity check matrix in LDA attacks, redundant node removal preprocessing (RNR), and chosen-plaintext filtering (CPF). \autoref{sec:HOfiltering} analyzes various filtered attacks and develops higher-order filtering. It includes the discussion of possible countermeasures against the new variety of attacks.
+\fi

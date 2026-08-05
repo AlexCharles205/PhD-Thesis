@@ -1,0 +1,70 @@
+\section{Higher-Order Filtered Attacks}
+\label{Higher-Order Filtered (HOF)}
+%We show in \autoref{sec:FLDA} that we can filter before applying the LDA attack to break very efficiently the SEL masking scheme. In this section, we will present the other possibilities of applying the filtering method and its higher-order versions to other state-of-the-art trace-based attack algorithms, to observe to what extent we can extend the range of attack of known trace-based algorithms. Then, we will discuss the possible countermeasures.
+\label{sec:HOfiltering}
+We show in \autoref{subsec:filtering} that we can nullify one of the monomials of the selection function using filtering. The higher-order filtering version of an attack follows the same idea, but we would like to filter $\Ord$ \textit{node vectors} at once, \eg having indexes where these $\Ord$ vectors are all equal to zero. Therefore, given a window of $\W$ elements, we will go through all the $\binom{\W}{\leq \Ord}$ the combinations of $\leq \Ord$ vectors, and filter them at the same time before performing the attack $\A$ which is depicted in \autoref{alg:HOfilt}.
+
+%\FloatBarrier
+
+\begin{algorithm}[htbp]
+    \caption{Higher-Order filtering with an attack $\mathcal{A}$ (HOF-$\mathcal{A}$)}
+    \small
+    \label{alg:HOfilt}
+    \begin{algorithmic}[1]
+    \Require
+    \Statex \bull A window containing $\W$ \textit{node vectors}
+    \Statex \bull A list containing the \textit{selection vectors}
+    \Statex \bull An attack $\mathcal{A}$ to apply after filtering the nodes
+    \Statex \bull An order $\Ord<\W$ of filtering
+    \Ensure Selection vectors corresponding to candidate key guesses, if any
+    \For{each order $1\leq o<\Ord$}
+        \For{each combination $c$ of $o$ vectors in the window}
+            \State Filter the trace indexes where all the vectors of $c$ are equal to zero
+            \State Apply the attack $\mathcal{A}$ on this subset of traces (for the window and the selection vectors)
+        \EndFor
+    \EndFor
+    \end{algorithmic}
+\end{algorithm}
+
+\begin{theorem}
+    \label{theo:HOFcomplex}
+    Given a trace-based attack with time complexity $\bigO(\C_\W)$ for a window of size $\W$, the higher-order filtered version of this attack can be performed with time complexity $\bigO(\W^\Ord\C_\W)$.
+\end{theorem}
+
+\begin{proof}
+    Filtering the node vectors has a negligible cost compared to the attack. However, we are repeating this attack $\binom{\W}{\leq\Ord}$ times on a window where $\Ord$ elements have been removed. Therefore, if the attack $\A$ has a complexity $\C_\W$, we conclude that its higher-order filtered version (HOF-$\mathcal{\A}$) has time complexity $\bigO(\binom{\W}{\leq\Ord}\C_\W)=O(\W^\Ord\C_\W)$, using \autoref{prop:binom}.
+\end{proof}
+
+\begin{theorem}
+    Given a trace-based attack on a window of size $\W$ that has trace complexity $\bigO(\C_\W)$, performing the higher-order filtered version of this attack has trace complexity $\bigO(2^\Ord\C_\W)$.
+\end{theorem}
+
+\begin{proof}
+    %In the proof of \autoref{theo:filtTracesComplex}, we show that the required number of traces $F$ to filter and apply an attack $\A$ over $T$ traces converges towards $2T$. 
+    In the higher-order filtering, we filter at most $\Ord$ vectors at once $\binom{\W}{\Ord}$ times, which multiplies the number of indexes $\in\{0,1\}$ that we need to filter. With the law of large numbers, the ratio of zeroes of the vectors will converge towards one-half. Therefore, to filter $\Ord$ vectors at once has a trace complexity of $2^\Ord$. With a window size big enough, the minimum amount of filtered zeroes among the $\binom{\W}{\Ord}$ of $\Ord$-filtering will also converge towards $2^\Ord$.
+\end{proof}
+
+\paragraph{Filtering and correlation-based attacks} Correlation-based attacks have two main limits: the number of linear shares, and the \textit{noise rate} of a masking scheme\cite{TCHES:ChaUdo23} close to one-half. For the former, as explained in \autoref{subsec:DCA}, it is impossible to correlate one \textit{node vector} to one \textit{selection vector} if there are linear shares. For the latter, the more the noise is close to one-half, the more traces you need to distinguish the correlation of a correct \textit{node vector} with \textit{selection vectors} to random \textit{node vectors}.
+
+Filtering can help in both of these cases as HOF$_\Ord$ can nullify up to $\Ord$ linear shares, or $\Ord$ non-linear monomials (or a mix of the two). By reducing the number of linear shares, we, therefore, need a lower degree version of HODCA since its order must match the number of linear shares of the attacked implementation (\eg for $\ell$ linear shares, HOF$_\Ord$-HODCA$_o$ can break it if $\Ord+o\geq\ell$). Similarly, by nullifying non-linear monomials of the decoding function, we can reduce the noise and therefore reduce the number of required traces to perform HODCA, which directly impacts its time complexity. Similarly, WBLPN could benefit greatly from filtering, as \cite{TCHES:ChaUdo23} shows that reducing the noise rate drastically improves its time complexity.
+
+\paragraph{Filtering and LDA-based attacks} The degree $d$ of HDDA should match the highest degree of the non-linear monomials of the decoding function of a masking scheme. To reduce it by one, we need to filter every monomial of maximum degree. This was especially effective against the SEL masking scheme as its decoding function only has one monomial of maximum degree. We can also observe that the time complexity of performing HOF$_\Ord$ ($\bigO(\W^\Ord)$) is better than HDDA$_d$'s ($\bigO(\W^{d\omega}+|\K|\W^d)$, \cf \autoref{subsec:SEL}), as well as for their trace complexities. Therefore, it is worth performing filtering while there are few highest-degree monomials in the decoding function.
+
+\paragraph{Possible countermeasure}As explained in \autoref{sec:AttacksAndCountermeasures}, the ISW masking scheme is easily broken by LDA, BU by DCA, and now SEL by FLDA (\cf \autoref{sec:FLDA}). As of now, the only solution remaining to force the usage of slow attacks is to combine masking schemes, \eg by applying one to an implementation and then applying a second one to the result. If we apply the ISW$_\ell$ masking scheme with $\ell$ linear shares and thereafter the SEL$_{1,d}$ masking scheme with one linear share and a monomial of degree $d$, we will obtain the following decoding function:
+\begin{align*}
+    \mathcal{D}(x_{1,1},x_{1,2},\cdots,x_{1,d+1},x_{2,1},\cdots,x_{\ell,d+1})=&(x_{1,1}\oplus x_{1,2}\cdot x_{1,3}\cdots x_{1,d+1})\\
+    \oplus&(x_{2,1}\oplus x_{2,2}\cdot x_{2,3}\cdots x_{2,d+1})\\
+    \oplus&\cdots\oplus(x_{\ell,1}\oplus x_{\ell,2}\cdot x_{\ell,3}\cdots x_{\ell,d+1})
+\end{align*}
+This combined masking scheme has a theoretical degree $d$, which would force HDDA to be degree $d$ while having $\ell$ linear shares, which would oblige HODCA to be order $\ell$. Moreover, using Matsui's Pilling up Lemma \cite{EC:Matsui93}, the non-linear part of SEL$_{1,d}\circ$ISW$_\ell$ has a noise rate $\tau=\frac{1}{2}\left(1-\left(1-\frac{1}{2^{d-1}}\right)^\ell\right)$, which may prevent WBLPN and slow down HODCA. Lastly, there exist $\ell$ independent monomials of maximum degree, which forces Higher-Order Filtered LDA to be of order $\ell$.
+
+However, we do not have proof of the security of the combination of two (or more) masking schemes, thus it is difficult to affirm that combining masking schemes results in a secured implementation. Another big open problem is even defining gadgets for the SEL$_{1,d}$ scheme for $d\ge4$. Thus, our work emphasizes the crucial importance of future research on these problems.
+%We let this proof and the study of the best combination of masking schemes a future work.
+
+%In \autoref{subsec:filtering}, we show that the filtering allows to nullify one the share of the decoding function, and therefore nullify one of its monomials. Similarly, in the previous section, we show that the higher-order filtering of order $\Ord$ (HOF$_\Ord$) allows to nullify up to $\Ord$ monomials of the decoding function at once.
+
+%Differential Computational Analysis is an algorithm that goes through every \textit{node vectors} (\cf \autoref{subsec:traces}) of the implementation, and computes its correlation with every \textit{selection vectors} (\cf \autoref{subsec:selection}). As explained in more detail in \autoref{subsec:DCA_ISW}, this attack can be thwarted with linear shares. DCA can break a decoding function only if it has at most one linear share. Therefore, if the decoding function has $\ell\geq2$ number of linear shares, HOF$_{\ell-1}$-DCA can break the implementation.
+
+%\paragraph{Filtering and HODCA (FHODCA$_o$, HOF$_\Ord$-HODCA$_o$).} \TODO{I need the complexity of HODCA to write this part}
+
+%\paragraph{Filtering and HDDA (FHDDA$_d$, HOF$_\Ord$-LDA, HOF$_\Ord$-HDDA$_d$).} 

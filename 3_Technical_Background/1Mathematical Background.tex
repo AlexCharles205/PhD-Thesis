@@ -1,0 +1,74 @@
+\section{Mathematical background}
+\label{subsec:MathematicalBackground}
+
+\subsection{Vectors, lists and sets}
+
+The finite field\index{Finite field} containing $q\geq1$ elements is denoted by $\F_q$. A vector space\index{Vector space} of dimension $n>0$ over $\F_q$ is denoted by $\F_q^n$.
+
+For a vector\index{Vector} $\vec{v}\in\F_q^n$ (\textit{resp.} a list $\Lambda$ of $n$ elements), we denote its $i^{th}$ element, $1\leq i\leq n$, by $\Vec{v}_i$ (\textit{resp.} $\Lambda_i$), such that $\Vec{v}=(\Vec{v}_1,\cdots,\Vec{v}_n)$ (resp. $\Lambda=(\Lambda_1,\cdots,\Lambda_n)$).
+
+Given two lists $\Lambda=(\Lambda_1,\cdots,\Lambda_n)$ and $\Lambda'=(\Lambda'_1,\cdots,\Lambda'_m)$, we denote the concatenation operator ``$||$'' such that $\Lambda||\Lambda'=(\Lambda_1,\cdots,\Lambda_n,\Lambda'_1,\cdots,\Lambda'_m)$.
+
+We denote the number of elements of a list $\Lambda$ (resp. a set $A$) by $|\Lambda|$ (resp. by $|A|$).
+
+The restriction of the elements of a list or a vector $\Vec{v}$ to a set $A$, meaning the vector composed of the subset of elements included in both $\Vec{v}$ and $A$, is denoted by  $\Vec{v}_{\mid A}$.
+
+$m$ vectors from $\F_2^n$ (resp. lists of $n$ elements) can be arranged in a $n\times m$ matrix\index{Matrix} (resp. two-dimensional list) $M$. The element of $M$ of the $i^{th},i\in(1,\cdots,n)$, row and the $j^{th},j\in(1,\cdots,m)$, column is denoted by $M_{i,j}$.
+
+We denote the Hamming Weight\index{Hamming Weight (HW)} of a vector $\Vec{v}\in\F_2^n$ by $\texttt{HW}(\Vec{v})$, and we have $\texttt{HW}(\Vec{v})=\sum_{i=1}^n\Vec{v}_i$.
+
+We denote the inner product\index{Inner product} of two vectors $\Vec{u},\Vec{v}\in\F_q^n$ by $\langle\,\cdot~,\,\cdot\,\rangle$, and we have $\langle\Vec{u},\Vec{v}\,\rangle=\sum_{i=1}^n \Vec{u}_i\Vec{v}_i$.
+
+\subsection{Boolean algebra}
+
+The addition in the binary field\index{Binary field} $\F_2$ is denoted by ``$\oplus$'', also called \textsc{xor}\index{\textsc{Xor}} (standing for exclusive \textsc{or}), and the same notation is kept when adding two vectors of $\F^n_2$. We have that $a\oplus b=1$ if $a=0$ and $b=1$, or if $a=1$ and $b=0$; 0 otherwise. We denote the indexed \textsc{xor} of elements from $i=1$ to $i=n$ by $\bigoplus_{i=1}^n$.
+
+Similarly, the multiplication in $\F_2$ is denoted by ``$\cdot$'', also called \textsc{and}\index{\textsc{And}}, which is used to multiply two vectors from $\F^n_2$ coordinate-wise. We have that $a\cdot b=1$ if $a=1$ and $b=1$; 0 otherwise.
+
+Any Boolean function\index{Boolean function\index{}} $f: \F_2^n \to \F_2$ can be uniquely expressed in its \emph{algebraic normal form}\index{Algebraic Normal Form (ANF)} (ANF), which is a multivariate polynomial over $\F_2$:
+\[
+f(x) = \sum_{\Vec{u}\in\F_2^{n}} \zeta_{\Vec{u}} \Vec{x}^{\Vec{u}}
+= \sum_{\Vec{u} \in \F_2^n} \zeta_u \prod_{i=1}^n x_i^{u_i} ~~\in~~ \F_2[x_1,\ldots,x_{n}]/(x_1^2-x_1,\ldots)
+\]
+where $\zeta_{\Vec{u}} \in \F_2$ are the coefficients depending on $f$. By the degree of $f$ we understand the total degree of its ANF: $
+\deg{f} = \max_{\Vec{u}: \zeta_{\Vec{u}=1}} HW(\Vec{u})
+$
+
+The \emph{Walsh} transform\index{Walsh transform} $\hat{f}: \F_2^n \to \mathbb{Z}$ of a Boolean function $f: \F_2^n \to \F_2$ is defined by
+\begin{align*}
+    \hat{f}(a) &= \sum_{x \in \F_2^n} (-1)^{\langle a,x \rangle \oplus f(x)}\\
+               &=|\{x \in \F_2^n \mid \langle a,x \rangle = f(x)\}|-|\{x \in \F_2^n \mid \langle a,x \rangle \ne f(x)\}|
+\end{align*}
+It can be computed in time $\mathcal{O}(n2^n)$ using Fast Walsh-Hadamard Transform (FWHT) \cite{FinoA76}.
+
+The \textit{bias}\index{Bias} of a Boolean function $f: \F_2^{n} \to \F_2$ is given by:
+$$\texttt{bia}(f)=\left|\frac{\left(\sum_{x\in\F_2^n}f(x)\right)-2^{n-1}}{2^n}\right|$$
+We say that a function is \textit{biased} if its bias is non-null, and \textit{balanced} otherwise.
+
+For a Boolean function $f$, we denote its weight (the number of preimages of 1) by $|f|$.
+
+We denote the function composition by "$\circ$", such that, given two functions $f$ and $g$ applied to an element $e$, we have $(g\circ f)(e)=g(f(e))$. We denote the identity function by $Id$, which verifies $Id:A\rightarrow A, x\mapsto x$.
+
+For a constant $n\geq 1$, the constant boolean functions are denoted by $\textbf{1}$ (resp. $\textbf{0}$), and verify $\textbf{1}:\F_2^n\rightarrow \F_2, x\mapsto 1$ (resp. $\textbf{0}:\F_2^n\rightarrow \F_2, x\mapsto 0$).
+
+The correlation\index{Correlation} of two vectors $\Vec{u},\Vec{v}\in\F^n_2$ is given by the function:
+$$cor(\Vec{u},\Vec{v}):=\frac{m_{1,1}m_{0,0}-m_{0,1}m_{1,0}}{\sqrt{(m_{0,0}+m_{0,1})(m_{0,0}+m_{1,0})(m_{1,1}+m_{0,1})(m_{1,1}+m_{1,0})}}$$
+with $m_{i,j}$ being the number of positions where $\Vec{u}$ is equal to $i$ and $\Vec{v}$ to $j$. If the denominator is null, then the correlation is set to zero.
+
+
+\subsection{Linear algebra}
+
+We denote the identity matrix of $n\times n$ elements by $Id$, and it verifies $Id_{i,j}=1$ if $i=j$, 0 otherwise.
+
+Given a matrix $M$,
+%we denote by $\texttt{Vec}(M)$ the vector space generated by the columns of $M$.
+we denote by $\ker(M)$ the (right) kernel\index{Kernel} of $M$, which is the vector space of all vectors $\Vec{v}$ such that $M\Vec{v}=\Vec{0}$.
+
+A \textit{parity check matrix}\index{Parity Check Matrix (PCM)} $P$ is a basis matrix of the left kernel of $M$, i.e., it has the maximum number of linearly independent rows verifying $P M = 0$. Equivalently, $P \Vec{v}=0$ for every vector $\Vec{v}$ from the column span of $M$.
+
+A non-invertible square matrix $M$ can be expressed as the multiplication of two triangular matrices $L$ and $U$, such that $L$ is a lower triangular matrix and $U$ is an upper triangular matrix\index{LU decomposition}.
+
+We denote by $\omega$ the \textit{matrix multiplication exponent}, $2 \le \omega \le 3$, such that operations on $C\times C$ matrices %(\eg matrix multiplication, inversion, finding pivots, etc.)
+can be done in time $\bigO(C^\omega)$. It varies depending on the algorithm employed, but known algorithms with smaller known exponents are impractical due to the hidden complexity constant. The common practical choice is the Strassen algorithm \cite{Strassen1969}, which has $\omega=2.8$.
+
+We denote by GL\index{General Linear group (GL)} the General Linear group, which contains all $n\times n$ invertible matrices.

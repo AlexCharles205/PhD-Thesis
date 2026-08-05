@@ -1,0 +1,571 @@
+\section{White-box attacks and countermeasures}
+\label{sec:AttacksAndCountermeasures}
+
+In this section, I will present the local attacks and countermeasures in white-box achieving value hiding. As explained in \autoref{subsec:SlidingWindow}, the study is focused on the attacks applied after the selection of a subset of nodes step. Therefore, the attacks of this section are only presented on a subset of nodes. Similarly, their complexity is given depending on the size of the subset denoted by $\W$. 
+
+\subsection{Differential Computation Analysis}
+\label{subsec:DCA}\index{Differential Computation Analysis (DCA)}
+
+The first white-box implementations \cite{DRM:ChowEJO02,SAC:CEJO02} used nibble (4-bit) encodings as a countermeasure, making the involved node vectors different from the selection vectors. However, in 2016, Bos, Hubain, Michiels, and Teuwen \cite{CHES:BHMT16} adapted the Differential Power Analysis \cite{C:KocJafJun99} from the side-channel to the white-box model, and showed in their \textit{Differential Computational Analysis} attack (DCA) that some of the node vectors correlate with the correct selection vectors despite the encodings (studied in more detail in \cite{Sasdrich0G16,ACNS:ABMT18,CHES:RivainW19,CHES:CH24}), without any adaptation to the encoding design. By computing the correlation of each of the node vectors with the selection vectors, Bos \al showed that the highest absolute correlation score achieved by the selection vector among the guesses of a key byte corresponds to the correct guess, with enough traces.
+
+\begin{example}
+    Let us study the AES block cipher protected with the BU masking scheme (\cf\autoref{subsec:BU}) that has a decoding function $\mathcal{D}(x_1,x_2,x_3)=x_1\oplus x_2\cdot x_3$. First, one can observe that the exact matching attack presented in \autoref{subsec:ExactMatchingAttack} would fail, as the selection vector would not perfectly match any of the node vectors corresponding to $x_1,x_2$ or $x_3$ in the implementation; at best, since $x_2\cdot x_3=0$ three-quarters of the time, the node corresponding to $x_1$ will match the selection vector also three-quarters of the time, while for unrelated nodes, the probability to match is $1/2$. The DCA attack exploits this statistical difference between $x_1$ and other unrelated nodes, traversing all nodes in the implementation to compute their correlation with each of the $|\K|$ selection vectors and retaining the node with the highest absolute correlation. With sufficient traces, the attacker expects a correlation of approximately one-half for the node vector corresponding to the correct selection vector, while finding zero correlation for the other nodes and selection vectors.
+\end{example}
+
+Following this example, the DCA attack on a single key byte is illustrated in \autoref{alg:DCA}. To attack multiple AES key bytes, the attacker must store the 16 best absolute correlation scores for each of the 256 selection vectors associated with the 16 key bytes of the key.
+
+\begin{algorithm}
+    \caption{Differential Computation Analysis (DCA)}
+    \label{alg:DCA}
+    \begin{algorithmic}[1]
+    \Require
+    \Statex\bull The set of $\mathcal{N}$ node vectors $A$ over $\mathcal{T}$ traces
+    \Statex\bull The set of $|\mathcal{K}|$ selection vectors $B$ of a single key part over $\mathcal{T}$ traces
+    \Ensure The key parts found
+        \State $\rho\gets0$
+        \State $n\gets0$
+        \For{$\Vec{u}\in A$}
+            \State $\rho'\gets\max_{\Vec{v}\in B}(|cor(\Vec{u},\Vec{v})|)$
+            \If{$\rho'>\rho$}
+                \State $\rho\gets\rho'$
+                \State $n\gets$ the value associated with the key part of $\rho'$
+            \EndIf
+        \EndFor
+        \State\Return{$n$}
+    \end{algorithmic}
+\end{algorithm}
+
+For the DCA to succeed, the attack has to be mounted with enough traces $\mathcal{T}$. Indeed, if not, it might return a false positive. Over $\mathcal{N}$ nodes and $\mathcal{T}$ traces, given a masking scheme with noise rate $\tau$, we have two values to consider:
+\begin{itemize}
+    \item We have $\mathcal{N}-\epsilon, \epsilon\in\mathbb{N}$ nodes that are not related to the selection vector, and we consider that each of them is a vector that takes its inner values in zero or one with probability $1/2$. Let us denote $a$ the maximum hamming weight among the $\mathcal{N}-\epsilon$ unrelated node vectors.
+    \item Consider the node that corresponds to the linear share of a scheme weak to the DCA attack (countermeasures with more than one linear share are resistant to DCA). This node is a linear function that will match the output of the decoding function with probability $1-\tau$. Let us denote the Hamming Weight of that node vector by $b$.
+\end{itemize}
+We denote the number of traces such that the probability that $a>b$ is negligible by $c_{\mathcal{N},\tau}$. Choosing such a number of traces can be done following probability computations or empirically \cite{CHES:BHMT16,DBLP:phd/hal/Wang20c}.
+
+\begin{definition}
+    We denote the Differential Computation Analysis over $\mathcal{N}$ nodes with noise $\tau$ by DCA$_{\mathcal{N},\tau}$.
+\end{definition}
+
+Therefore, the attack computes the correlation of each of the $\mathcal{N}$ node vectors with each of the $|\mathcal{K}|$ selection vectors over the $c_{\mathcal{N},\tau}$ traces. Overall, the complexity of DCA is $O(\mathcal{N}\cdot|\mathcal{K}|\cdot c_{\mathcal{N},\tau})$. In this study, we will focus on and compare the attack on a subset of traces. Therefore, we can consider that the DCA attack can be mounted on a sliding window of size $\W=1$ and step $\Sl=1$. Finally, for a single window, the DCA attack has time complexity in $O(|\mathcal{K}|\cdot c_{\mathcal{N},\tau})$ and trace complexity in $O(c_{\mathcal{N},\tau})$.
+
+\subsection{Strong Non-Interference}
+\label{subsec:StrongNonInterference}\index{Strong Non-interference (SNI)}\index{Non Interference (NI)}
+As explained in the previous chapter, the DCA attack is an adaptation of the DPA attack \cite{C:KocJafJun99}, in which the attacker correlates the power consumption of a hardware device with the selection function, since the bit variable '1' is represented with more electricity than '0'. To prevent this attack in the side-channel model, Ishai, Wagner, and Sahai proposed in \cite{C:IshSahWag03} a security model, the probing model, as well as a countermeasure that we will present in \autoref{subsec:ISW}. Both this model and countermeasure are ideally suited for white-box cryptography.
+
+The idea behind the probing model is to give the attacker full access to $w$ of the non-input \textit{wires} (in white-box: nodes) of a gadget, and see if the attacker can perfectly simulate no more than $w$ wires of the input. If he can't, then the gadget is $w$-Non Interferent, which means that knowing any combination of $w$ non-intput wires does not provide more information than knowing any combination of $w$ wires from the input.
+
+Perfectly simulating\index{Simulating} a bit means that the attacker should be able to compute its value with no mistake if that bit is not random. If that bit is random, the attacker should be able to reproduce its random behavior, meaning that a bit having a given probability of being equal to one should be simulated by a random bit following that same distribution.
+
+\begin{definition}[$w$-NI security from \cite{CHES:CGPZ16}]
+\label{def:ni}
+Let $\mathcal{G}$ be a gadget taking as input $(x_i)_{1\leq i\leq s}$ and outputting $(y_i)_{1\leq i\leq s}$. The gadget $\mathcal{G}$ is said $w$-NI if for any set of $w_1$ intermediate variables and any subset $\mathcal{O}$ of output indices, there exists a subset $I$ of input indices with $|I|\leq w_1+|\mathcal{O}|\leq w$, such that the $w_1$ intermediate variables and the output variables $y_{|\mathcal{O}}$ can be perfectly simulated from $x_{|I}$.   
+\end{definition}
+
+The authors of \cite{C:IshSahWag03} expected that the NI security of all gadgets would ensure the NI security of the whole implementation; however, in \cite{FSE:CPRR13}, it was shown to be the opposite. A few years later, the Strong Non-Interference property was proposed to ensure the security of the whole implementation in \cite{CCS:BBDFGS16}.
+
+\begin{definition}[$w$-SNI security from \cite{CHES:CGPZ16}]
+\label{def:sni}
+Let $\mathcal{G}$ be a gadget taking as input $(x_i)_{1\leq i\leq s}$ and outputting $(y_i)_{1\leq i\leq s}$. The gadget $\mathcal{G}$ is said $w$-SNI if any set of $w_1$ intermediate variables and any subset $\mathcal{O}$ of output indices such that $w_1+|\mathcal{O}|\leq w$, there exists a subset $I$ of input indices with $|I|\leq w_1$, such that the $w_1$ intermediate variables and the output variables $y_{|\mathcal{O}}$ can be perfectly simulated from $x_{|I}$.   
+\end{definition}
+
+The main difference between the two concepts is that the number of elements of the set of input indices $I$ should be less than or equal to $w_1$ for SNI security instead of $w_1+|\mathcal{O}|$ for NI security, which indicates that the elements of $I$ should depend on at most fewer elements for SNI, which is a more complex condition to fulfill. Thus, SNI security implies NI security.
+
+A countermeasure made of $w$-SNI gadgets with $w\geq 1$ would ensure that observing the relation of only one of the nodes (wires) does not give more information than observing one bit of the input of a gadget. So, a countermeasure that has a decoding function with none of the shares correlating with the original value resists the previously exposed DCA attack.
+
+\paragraph{Refresh gadget}\index{Refresh gadget} To ensure SNI security and Algebraic Security (AS) that will be presented in \autoref{subsec:AlgebraicSecurity}, masking schemes need refresh gadgets that refresh the randomness lying in the shares without modifying their decoded value. To refresh a bit variable, it is interesting to \textsc{xor} a fresh random bit, as it operates locally as a one-time pad, achieving locally \textit{perfect secrecy} and making the information of this bit unrecoverable \cite{Shannon49}. However, the information of the \textsc{xor}ed random bit needs to be carried elsewhere in the shares to allow the decoding function to recover the original bit value. To have SNI (resp. AS) countermeasures, each of its components should be SNI (resp. AS), including the refresh gadgets. Some of the refreshing components can also be directly included in other gadgets \textit{c.f.} \autoref{alg:SecMult}, \autoref{alg:S5and}.
+
+\subsection{ISW masking scheme}
+\label{subsec:ISW}\index{ISW masking scheme}
+
+In the same work as the introduction to the Non-Interferent security, Ishai Sahai and Wagner proposed a $w$-NI countermeasure for any desired value of $w$, which replaces every bit variable $x$ by $\ell$ random shares $(x_1,\cdots,x_\ell)$, such that $x=\bigoplus^\ell_{i=1} x_i$ \cite{C:IshSahWag03}, which was shown $w$-SNI using \autoref{alg:SecMult} as a \textsc{and} gadget \cite{CCS:BBDFGS16}. The encoding of a bit variable $x$ is given in \autoref{alg:ISWencode}.
+
+\begin{algorithm}
+    \caption{ISW encoding function}
+    \label{alg:ISWencode}
+    \begin{algorithmic}[1]
+    \Require
+    \Statex\bull a bit variable $x$
+    \Statex\bull $\ell-1$ fresh random bits $r_2,\cdots,r_\ell$
+    \Ensure $(x_1,\cdots,x_{\ell})$  s.t. $\bigoplus^\ell_{i=1}x_i=x$
+        \For{$i\in(2,\cdots,\ell)$}
+            \State$x_i\gets r_i$
+        \EndFor
+        \State $x_1\gets x \oplus \bigoplus^\ell_{i=2}x_i$
+        \State\Return{$(x_1,\cdots,x_{\ell})$}
+    \end{algorithmic}
+\end{algorithm}
+
+\autoref{alg:ISWencode} ensures that having access to at most $\ell-1$ bit shares does not give any information on the encoded value.
+
+\begin{definition}
+    We denote the ISW masking scheme with $\ell$ shares by ISW$_\ell$.
+\end{definition}
+
+A masking scheme replaces every bit variable by shares, and also each bit gate (\textsc{xor}, \textsc{and}) by its respective gadget. While the ISW masking scheme \textsc{xor} gadget consists of \textsc{xor}ing the shares coordinate-wise ($z_i=x_i\oplus y_i$ for $i\in(1,\cdots,\ell)$), the \textsc{and} gadget is more complex: an SNI version of it is given in \autoref{alg:SecMult}, taken from \cite{CCS:BBDFGS16}.
+
+\begin{algorithm}
+    \caption{SecMult}
+    \label{alg:SecMult}
+    \begin{algorithmic}[1]
+    \Require
+    \Statex\bull $(x_1,\cdots, x_{\ell})$  s.t. $\bigoplus^\ell_{i=1}x_i=x$
+    \Statex\bull $(y_1,\cdots, y_{\ell})$  s.t. $\bigoplus^\ell_{i=1}y_i=y$
+    \Statex\bull $\frac{(\ell-1)\ell}{2}$ fresh random bits
+    \Ensure $(z_1,\cdots,z_{\ell})$  s.t. $\bigoplus^\ell_{i=1}z_i=x\cdot y$
+        \For{$i\in(1,\cdots,\ell)$}
+            \State$z_i\gets x_i\cdot y_i$
+        \EndFor
+        \For{$i\in(1,\cdots,\ell)$}
+            \For{$j\in((i+1),\cdots,\ell)$}
+                \State $r\gets \$$
+                \State $z_i\gets z_i\oplus r$
+                \State $z_j\gets z_j\oplus\left((r\oplus (x_i\cdot y_j))\oplus(x_j\cdot y_i)\right)$
+                
+                % \State $t\gets x_i\cdot y_j$
+                % \State $r\gets r\oplus t$
+                % \State $t\gets x_j\cdot y_i$
+                % \State $r\gets r\oplus t$
+                % \State $z_j \gets z_j\oplus r$
+            \EndFor
+        \EndFor
+        \State\Return{$z$}
+    \end{algorithmic}
+\end{algorithm}
+
+This \textsc{and} gadget, SecMult, can be represented by a matrix storing intermediate computations in its cells, and yielding \textsc{xor} of each of its rows as a share of the result.
+
+\begin{example}
+    Let $\ell=3$. We receive $(x_1,x_2,x_3)$ and $(y_1,y_2,y_3)$ such that $x_1\oplus x_2\oplus x_3=x$ and $y_1\oplus y_2\oplus y_3=y$, and we want to compute $(z_1,z_2,z_3)$ such that $z_1\oplus z_2\oplus z_3=x\cdot y$. We have:
+    \begin{align*}
+        x\cdot y=(x_1\oplus x_2\oplus x_3)&\cdot(y_1\oplus y_2\oplus y_3)=\\
+                                 &x_1\cdot y_1 &~~(1)\\
+                         \oplus\;&x_2\cdot y_1 \oplus x_2\cdot y_2 \oplus x_1\cdot y_2 &~~(2)\\
+                         \oplus\;&x_3\cdot y_1 \oplus x_3\cdot y_2 \oplus x_3\cdot y_3 \oplus x_2\cdot y_3 \oplus x_2\cdot y_3 \oplus x_1\cdot y_3 &~~(3)
+    \end{align*}
+    Here, the first line of the equation will correspond to the first line of the matrix, the second to the second, and the third to the third. To ensure SNI security of the gadget, $\frac{(\ell-1)\ell}{2}=3$ fresh random bits ($r_{1,2}, r_{1,3}, r_{2,3}$) are involved, as explained in \autoref{alg:SecMult}, which gives the following matrix:
+    $$
+    \label{eq:secmult}
+    \bordermatrix{
+                              & & & &\cr
+        z_1\gets & x_1\cdot y_1 & r_{1,2} & r_{1,3} \cr
+        z_2\gets & x_2\cdot y_1 \oplus r_{1,2} \oplus x_1\cdot y_2 & x_2\cdot y_2 & r_{2,3} \cr
+        z_3\gets & x_1\cdot y_3 \oplus r_{1,3} \oplus x_3\cdot y_1 & x_2\cdot y_3 \oplus r_{2,3} \oplus x_3\cdot y_2 & x_3\cdot y_3 \cr
+                }
+    $$
+    Now, each $z_i, i\in(1,2,3)$, gets the \textsc{xor} of the elements of the $i^{th}$ line of the matrix. We can observe that $z_1\oplus z_2\oplus z_3$ contains every element of the previous equation, and two occurrences of each fresh randomness which cancel out and is, therefore, equal to $x\cdot y$.
+\end{example}
+
+This $(\ell-1)-$SNI version of ISW$_\ell$ ensures, as explained in the previous \autoref{subsec:StrongNonInterference}, that any observation of $(\ell-1)$ the intermediate wires or the output nodes does not give more information than an observation of $(\ell-1)$ of the shares. Therefore, for $\ell\geq2$, the ISW$_\ell$ masking scheme ensures a $(\ell-1)$-NI security that ensures that any observation of one node is no better than an observation of one of the shares. Furthermore, thanks to its SNI property, which ensures that it also applies to the intermediate values of its gadgets, the entire circuit benefits from this property. Since, individually, the shares of ISW do not correlate with their original values, the SNI security ensures that no node of the whole circuit is, resulting in a DCA-resistant implementation.
+
+\subsection{Linear Decoding Analysis}
+\label{subsec:LDA}\index{Linear Decoding Analysis (LDA)}
+Unlike the side-channel context, in white-box, the \textit{traces} are generated without any measurement noise, meaning that the attacker has full access to each of the intermediate values that the implementation is taking with exact values (0 or 1), and with no timing noise (the values from each gate are stored in their respective node vectors with no error); which led to the \textit{Linear Decoding Attack} (LDA), introduced in \cite{JCEng:GPRW20}.
+
+The idea of the Linear Decoding Analysis attack is to observe if a linear combination of node vectors is perfectly matching one of the selection vectors, which is depicted in \autoref{alg:LDA}.
+
+\begin{algorithm}
+    \caption{Linear Decoding Analysis (LDA)}
+    \label{alg:LDA}
+    \begin{algorithmic}[1]
+    \Require
+    \Statex \bull A subset of $\mathcal{W}$ node vectors $A$ over $\mathcal{T}$ traces
+    \Statex \bull The set of $|\mathcal{K}|$ selection vectors $B$ of a single key part over $\mathcal{T}$ traces
+    \Ensure The found key parts, if any
+        \State $M\gets$ the $\mathcal{T}\times\mathcal{W}$ matrix constituted of the node vectors of $A$
+        \State $\Lambda\gets$ empty list
+        \For{$\Vec{u}\in B$}
+            \State $\Vec{x}\gets$ the solution of the system $M\Vec{x}=\Vec{u}$, if it exists, empty otherwise
+            \State $\Lambda\gets\Lambda||\Vec{u}$
+        \EndFor
+        \State\Return{the key parts associated with the vectors in $\Lambda$}
+    \end{algorithmic}
+\end{algorithm}
+
+For a window containing $\W$ node vectors, the LDA attack requires having the number of traces $\mathcal{T}>\W$. Indeed, if $\mathcal{T}<\W$, there is a high chance of finding a false positive for every window. In cases where no solution is found within the window, we must ensure that we do not identify a false positive. Assuming that the vectors contained in the window are generated uniformly at random, choosing $\mathcal{T}=\W+1$ leads to the probability $1/2$ of finding a false positive when solving $M\Vec{x}=\Vec{s}$, if the matrix $M$ is of full rank. Therefore, choosing to add $\epsilon$ supplementary traces reduces this probability to $\left(\frac{1}{2}\right)^{\epsilon}$, which gives a trace complexity for LDA of $O(\W)$. In practice, choosing $\epsilon=30$ is sufficient.
+
+The time complexity of LDA to attack a single subset of node vectors is therefore the cost of resolving $|\mathcal{K}|$ times an algebraic equation over $\W$ elements, so LDA has a time complexity $O(|\mathcal{K}|\W^\omega)$, with $\omega$ the matrix multiplication exponent. This complexity has been reduced to $O(\W^\omega+|\K|\W)$ in \cite{AC:BirUdo18}, using LU decomposition. We have further reduced it to $O(\mathcal{W}^\omega+|\mathcal{K}|)$ in \autoref{chap:FLDA} using the parity check matrix, depicted in \autoref{alg:revLDA}.
+
+\medskip
+
+If the ISW masking scheme with $\ell$ shares has been employed in a white-box implementation, we know that there exist $\ell$ node vectors $\Vec{v_1}, \cdots, \Vec{v_\ell}$ and a selection vector $\Vec{s}$ satisfying $\Vec{s}=\Vec{v_1}\oplus\cdots\oplus\Vec{v_n}$. Consider that we are given a matrix $M$ with columns comprising all the node vectors corresponding to the shares of one of the selection vectors. The LDA will solve the linear system for each of the selection vectors, finding a solution for the correct selection vector and thereby retrieving part of the key. Therefore, the LDA attack breaks the ISW$_\ell$ masking scheme, regardless of $\ell$, as long as the subset can contain all of its shares.
+
+\subsection{Algebraic security}
+\label{subsec:AlgebraicSecurity}\index{Algebraic Security (AS)}
+
+To assess the security of schemes against Linear Decoding Attacks of the previous \autoref{subsec:LDA} and its derivatives, Biryukov and Udovenko proposed a new model in \cite{AC:BirUdo18}: the Algebraic Security (AS).
+
+First, before introducing the definition of an Algebraically Secure scheme, we need to introduce a more formal definition of a scheme. Indeed, an implementation protected by a scheme can be expressed as three main phases: the first transforms the publicly available input into an encoded version using some randomness, the second computes the implementation using gadgets and some randomness, and the third decodes the output of the last phase to give the result of the implementation.
+
+\begin{definition}[Scheme \cite{AC:BirUdo18}]
+	\label{def:scheme}
+	Let $f : \F_2^n \rightarrow \F_2^m$ be a function. A \emph{countermeasure $\kappa$ computing $f$} consists of
+	\begin{enumerate}
+		\item an \emph{encoding function} $\kappa.\text{enc}(x,r_e):\F_2^{n}\times\F_2^{|r_e|}\rightarrow \F_2^{n_e}$;
+		\item an \emph{implementation} $\kappa.\text{comp}(x',r_c):\F_2^{n_e}\times\F_2^{|r_c|}\rightarrow\F_2^{m_c}$;
+		\item a \emph{decoding function} $\kappa.\text{dec}(y'): \F_2^{m_c}\rightarrow\F_2^m$. 
+	\end{enumerate}
+%	It is required that for all $\rE\in\field{\RE},\rC\in\field{\RC}$
+% $$\Decode(\Compute(\Encode(x, \rE), \rC)) = F(x).$$
+\end{definition}
+
+In white-box cryptography, since the implementation is stateless and deterministic, every node can be expressed as a function of its input. Such a function can have different degrees, ranging from 0 (constant) to 1 (linear) and higher for non-linear functions. Given a degree $d$, to define the algebraic security, we want to limit the functions of the implementation that the attacker can access to the subset of functions of degree at most $d$.
+
+\begin{definition}
+    \label{def:FunctionsDegreed}
+    For an implementation $\kappa: \F_2^n\rightarrow\F_2^m$, the set $\mathcal{F}^{(d)}(\kappa)$ denotes all functions obtained by combining intermediate functions computed in $\kappa$ with a function of degree at most $d$. Elements of this set are Boolean functions $f$ mapping $\F_2^n$ to $\F_2$.
+\end{definition}
+
+Any node of the computation phase $\kappa.\text{comp}$ can be seen as a boolean function $f$ from the output of the encoding phase with the randomness of the computation phase: $f:\F_2^{n_e}\times\F_2^{|rc|}\rightarrow\F_2$. Using the previous definition, this would correspond to the set of functions $\mathcal{F}^{(0)}(\kappa.\text{comp})$, which the attacker has access to. Suppose the attacker can perform every linear combination of the nodes. In that case, he has access to new theoretical nodes he can linearly compute, themselves corresponding to functions from $\F_2^{n_e}\times\F_2^{|rc|}$ to $\F_2$, regrouped in the set $\mathcal{F}^{(1)}(\kappa.\text{comp})$. If the attacker now has the ability to compute the \textsc{and} combinations of pairs of nodes and their linear combinations, he can create a new set of variables, regrouped in $\mathcal{F}^{(2)}(\kappa.\text{comp})$, and so forth and so on.
+
+If a function $f\in\mathcal{F}^{(d)}(\kappa.\text{comp})$ is constant, it means that there exists a function of degree $d$ that computes perfectly one of the nodes of the implementation. To ensure a scheme is resistant to functions of degree $d$, we want no function of degree at most $d$ to be constant. Therefore, given the adversary the ability to compute every degree $d$ boolean function, we want to assess how close it would be to a constant function, which can be done using the \textit{error} metric.
+
+\begin{definition}
+    \label{def:error}\index{Error of a boolean function}
+    The \emph{error} of a Boolean function $f: \F_2^{n} \to \F_2$ is given by :
+    $$\text{err}(f)=\frac{\min\left(\sum_{x\in\F_2^n}f(x),\sum_{x\in\F_2^n}f(x)\oplus1\right)}{2^n}$$
+\end{definition}
+
+A zero error for a function is equivalent to having a constant function. Now, we can define the algebraic security of a scheme based on the degree $d$ and the minimum error $\varepsilon$ :
+
+\begin{definition}[$\varepsilon$-error-$d$-AS scheme \cite{AC:BirUdo18}]
+    \label{def:AlgebraicSecurity}
+    Let $\kappa$ be a scheme and let $d \ge 1$ be an integer. Let $\varepsilon$ be the minimum error among all non-trivial functions from $\mathcal{F}^{(d)}(\kappa.\text{comp})$ composed with $\kappa.\text{enc}(x',r_e)$ for any \textit{fixed} $x' \in \F_2^{n_e}$:
+    	\[
+    	\varepsilon = \min \left\{
+    		\text{err}\left(
+    			\phantom{\big\vert}
+    			f(\kappa.\text{enc}(x', \cdot), \cdot)
+    			\phantom{\big\vert}
+    		\right)~\Bigl\vert~
+    		f(x, r_c) \in \mathcal{F}^{(d)}(\kappa.\text{comp})\setminus\left\{\textbf{0},\textbf{1}\right\},
+    		\tilde{x}\in\F_2^n
+    	\right\}
+    	\]
+    	where the error is computed over $r_e,r_c$. If $\varepsilon > 0$, the scheme $\kappa$ is said to be degree-$d$ algebraically secure with error $\varepsilon$ ($\varepsilon$-error-$d$-AS).
+\end{definition}
+
+The definition excludes constant functions $\textbf{0}$ and $\textbf{1}$, as the \textsc{xor} nodes of the implementations create linear relations between the nodes. Indeed, if, in the nodes, we have $a=b\oplus c$, then the function $\textbf{0}=a\oplus b\oplus c$ for any input, which would give an errorless function, and therefore would make the scheme non-algebraically secure. 
+
+\medskip
+
+A degree-$1$ algebraically secure countermeasure would ensure resistance to the Linear Decoding Analysis attack, as it would imply that no linear combination of nodes is perfectly equal to a function of the input. Since the selection function is a function of the input, the LDA attack will fail.
+
+\subsection{Minimal quadratic scheme}
+\label{subsec:BU}\index{BU masking scheme}
+
+To avoid linear algebra-based attacks, in the same paper as the algebraic security discussed in the previous \autoref{subsec:AlgebraicSecurity}, Biryukov and Udovenko \cite{AC:BirUdo18} introduced a new masking scheme, referred to as BU in the literature. This masking scheme is the first to propose a nonlinear decoding function, namely, a decoding function with a non-null nonlinear component. More interestingly, this masking scheme ensures $\varepsilon$-1-AS, ensuring resistance against the LDA attack.
+
+This masking scheme has the decoding function $\mathcal{D}(x_1,x_2,x_3)=x_1\oplus x_2\cdot c_3$. Therefore, to break it, we need to find three node vectors $\Vec{v}_1, \Vec{v}_2$ and $\Vec{v}_3$ such that $\Vec{v}_1\oplus\Vec{v}_2\Vec{v}_3$ (coordinate-wise) is equal to one of the selection vectors.
+
+However, the BU masking scheme alone does not resist the DCA attack, as it can reveal the correlation between $\Vec{x}_1$ and one of the selection vectors. To avoid the DCA attack, the author applied their scheme followed by ISW with two shares, achieving in-practice resistance of both LDA and DCA attacks; however, they did not provide a formal study, which we will discuss in more detail in \autoref{chap:S5}.
+
+\subsection{The dummy Shuffling countermeasure}
+\label{subsec:DS}\index{Dummy Shuffling (DS)}
+Three years later, the same authors showed that the shuffling methodology used to increase measurement noise in the grey-box model (\cf\cite{ACNS:HerOswMan06,AC:VMKS12}) could be adapted in the white-box model to prevent algebraic attacks, by creating $s$ exact copies of the implementation to protect, called \textit{slots} \cite{EC:BirUdo21}. At each execution, one of the slots is chosen at random to perform the real computation (the \textit{main slot}) and is given the real input, while the $s-1$ others are given random inputs (\textit{the dummy slots}). The shuffling \textit{flags} are derived pseudorandomly from the input to choose which slot will be the main one. For $s$ slots, every bit input is passed through the input-shuffling function with $s-1$ random bits of the dummy slots, which permute them given the flags, which is depicted in \autoref{alg:EncodeDS}. Each slot then computes the function on its input, resulting in $s$ outputs. Finally, the $s$ output bits are passed through the output-selection function to recover the main slot output depicted in \autoref{alg:DecodeDS}, which unshuffles them given the shuffling flags.
+
+\begin{minipage}{.5\textwidth}
+    \centering
+    \begin{algorithm}[H]
+        \caption{EncodeDS}
+        \label{alg:EncodeDS}
+        \begin{algorithmic}[1]
+        \Require
+        \Statex \bull A bit variable $x$ to encode
+        \Statex \bull $s-1$ fresh randomness $\$_2,\cdots,\$_{s}$
+        \Statex \bull The flags $f$
+        \Ensure $(x_1,\cdots,x_s)$ such that:
+        \Statex \hspace{2em}$\texttt{DecodeDS}_f(x_1,\cdots,x_s)=x$
+            \State $\Lambda\gets$ the list $(x,\$_2,\cdots,\$_{s})$
+            \State $\Lambda\gets\texttt{Shuffle}_f(\Lambda)$
+            \State\Return{$\Lambda$}
+        \end{algorithmic}
+    \end{algorithm}
+\end{minipage}
+\hfill
+\begin{minipage}{0.45\textwidth}
+    \centering
+    \begin{algorithm}[H]
+    \caption{DecodeDS}
+    \label{alg:DecodeDS}
+        \begin{algorithmic}[1]
+        \Require
+        \Statex \bull The $s$ shares $(x_1,\cdots,x_s)$ to decode
+        \Statex \bull The flags $f$
+        \Ensure $x$, the value hidden in the main slot
+            \State $\Lambda\gets$ the list  $(x_1,\cdots,x_s)$
+            \State $\Lambda\gets\texttt{Unshuffle}_f(\Lambda)$
+            \State\Return{the first element of $\Lambda$}
+        \end{algorithmic}
+    \end{algorithm}
+\end{minipage}
+
+\vspace{1em}
+The Shuffle$_f$ and Unshuffle$_f$ functions are function that statically permutes the elements of their input list in a pseudo-random looking manner, deterministically depending on the flags $f$, such that $\texttt{Unshuffle}_f\circ\texttt{Shuffle}_f=\texttt{Shuffle}_f\circ\texttt{Unshuffle}_f=Id$ :
+
+\begin{definition}
+\label{def:DSdecodeshuffleunshuffle}
+    Let $f$ be the flags of a Dummy Shuffling implementation, and $\Lambda$ a list of $n>1$ elements:
+    \begin{itemize}
+        \item We define a function that shuffles a list $\Lambda$ of $n>1$ elements deterministically on the flags $f$ by $\text{Shuffle}_f(\Lambda)$.
+        \item Similarly, we define a function that unshuffles a list $\Lambda$ of $n>1$ elements deterministically on the flags $f$ by $\text{Unshuffle}_f(\Lambda)$.
+        \item We have $\text{Shuffle}_f\circ\text{Unshuffle}_f(\Lambda)=\text{Unshuffle}_f\circ\text{Shuffle}_f(\Lambda)=\Lambda$.
+        \item We denote the function that returns the element of the main slot of a shuffled list $\Lambda$ by $\text{DecodeDS}_f(\Lambda)$.
+    \end{itemize}
+\end{definition}
+
+
+%Dummy Shuffling uses the regular \textit{fresh randomness}, and the \textit{Pre-Shuffled Randomness}. The Pre-Shuffled Randomness can be \textsc{xor}ed to every slot and will ensure that the main slot is unmodified. \AU{I don't get what prev. sentence means}
+Applying the Shuffle function with the flags $f$ to a list containing zero followed by random values creates \textit{pre-shuffled randomness}. For each \textsc{and} gate, a \textit{pre-shuffled randomness} is created and \textsc{xor}ed to refresh them to ensure algebraic security. The Dummy Shuffling Refresh function is depicted in \autoref{alg:DSrefresh}, given the flags $f$.
+
+\begin{algorithm}
+    \caption{Dummy Shuffling Refresh gadget}
+    \label{alg:DSrefresh}
+    \begin{algorithmic}[1]
+    \Require
+    \Statex \bull$(x_1,\cdots, x_{\ell})$ s.t. $\texttt{Decode}_f(x_1,\cdots, x_{\ell})=x$
+    \Statex \bull $s-1$ fresh randomness $\$_1,\$_2,\cdots,\$_{s-1}$
+    \Statex \bull the flags $f$
+    \Ensure $(\Tilde{x}_1,\cdots, \Tilde{x}_{\ell})$ s.t. $\texttt{Decode}_f(\Tilde{x}_1,\cdots, \Tilde{x}_{\ell})=x$
+        \State $\Lambda\gets (0, \$_1, \cdots, \$_{s-1})$, s.t. $|\Lambda|=s$
+        \State $\Lambda\gets\texttt{Shuffle}_f(\Lambda)$
+        \State $(\Tilde{x}_1,\cdots, \Tilde{x}_{\ell})\gets(x_1\oplus \Lambda_1,\cdots, x_{\ell}\oplus \Lambda_\ell)$
+        \State\Return{$(\Tilde{x}_1,\cdots, \Tilde{x}_{\ell})$}
+    \end{algorithmic}
+\end{algorithm}
+
+\begin{definition}
+    \label{def:ShuffledRandomVector}
+    We denote a vector $r$ of $s$ elements with the main slot equal to $0$ and the dummy slot being fresh randomness by a \textit{shuffled random vector}. We write: $r\gets$ shuffled random vector.
+\end{definition}
+
+In the \autoref{alg:DSrefresh}, since the encoded input $(x_1,\cdots, x_{\ell})$ has been shuffled using $\texttt{Shuffle}_f$, then, \textsc{xor}ing the elements of $\Lambda$ in line 3 ensures that the main slot will be \textsc{xor}ed zero and remains unchanged. In contrast, the dummy slots will be \textsc{xor}ed random values, as the same flags $f$ were used to encode the value of the main slot.
+
+\begin{definition}
+\label{def:dummyshufflingphases}
+    A dummy shuffling implementation is performed over three main phases:
+    \begin{enumerate}
+        \item \textbf{Input-encoding:} This first phase of the implementation chooses the flags $f$ randomly from the input, uses it to generate every pre-shuffled randomness that will be needed during the second phase and encodes every input of the algorithm, which creates $s$ inputs over the $s$ slots, with one of them being the main one and is unmodified, while the others are randomly generated.
+        \item \textbf{Evaluation:} The second phase evaluates every copy of the algorithm for its input. Only the algorithm located in the main slot performs the real computations. The refresh gadget after every \textsc{and} gate takes its pre-shuffled randomness from the first phase and adds it to the gate's output.
+        \item \textbf{Output-selection:} This last phase concludes the implementation by getting every output of the $s$ slots and applying the Unshuffle function with the flags to recover the output of the main slot. The other random outputs of the dummy slots are dismissed.
+    \end{enumerate}
+\end{definition}
+
+\begin{definition}
+    We denote the Dummy Shuffling countermeasure with $s$ slots by DS$_s$.
+\end{definition}
+
+\begin{theorem}
+    DS$_s$ is $(s-1)$-algebraically secure.
+\end{theorem}
+
+The authors prove that Dummy Shuffling with refreshes achieves algebraic security for the evaluation phase \cite{EC:BirUdo21}. Currently, Dummy Shuffling is the only solution proven algebraically resistant to any degree, simply by increasing the number of slots. Furthermore, the cost of increasing the number of slots is relatively cheap. However, as for the BU masking scheme, it is weak against correlation attacks alone. Therefore, the authors suggested combining it with the ISW masking scheme, but did not provide any details on how to do so or what security it would achieve. We prove in \autoref{chap:S5} that combining DS with ISW yields a robust countermeasure that resists state-of-the-art attacks.
+
+
+\subsection{Higher-Order Differential Computational Analysis}
+\label{subsec:HODCA}\index{Higher-Order Differential Computational Analysis (HODCA)}
+We showed in \autoref{subsec:ISW} that the DCA attack is unable to break the ISW masking scheme as none of the shares individually correlate with one of the selection vectors. A variant of DCA, allowing breaking masking schemes with linear parts containing $\ell>1$ linear shares, has been studied in \cite{COSADE:BRVW19,TCHES:GouRivWan20,TCHES:TGCX23}.
+
+\begin{definition}
+    We denote by $\binom{n}{\leq d}=\sum_{i=0}^d\binom{n}{i}$, $0\le d<n$, the sum of all binomial coefficients less than or equal to $d$.
+\end{definition}
+
+Given a subset of $\W$ nodes, the idea is to first expand this set by including all of their \textsc{xor} combinations up to a specific order $\Ord$. If $\Ord=3$, the set will be expanded by adding all the \textsc{xor} combinations of two and three vectors. In total, for a set of $\W$ node vectors and an order $\Ord$, the set will include $\binom{\W}{\leq \Ord}$ node vectors, and then compute the correlation of these resulting vectors with the selection vectors. We denote this attack Higher Order Differential Computation Analysis (HODCA), which is described in \autoref{alg:HODCA}.
+
+
+\begin{algorithm}
+    \caption{Higher-Order Differential Computation Analysis (HODCA)}
+    \label{alg:HODCA}
+    \begin{algorithmic}[1]
+        \Require
+        \Statex\bull The order $\Ord\geq 2$
+        \Statex\bull The set of $\W$ node vectors $A$ over $\mathcal{T}$ traces
+        \Statex\bull The set of $|\mathcal{K}|$ selection vectors $B$ of a single key part over $\mathcal{T}$ traces
+        \Ensure The key parts found
+        \State $\Lambda\gets$ the list of node vectors in $A$
+        \For{$i \in [2,\cdots,\Ord]$}
+            \State $\Lambda\gets \Lambda$ concatenated with all \textsc{xor} combinations of $i$ vectors in $A$
+        \EndFor
+        \State\Return{DCA applied to $\Lambda$ and $B$}
+    \end{algorithmic}
+\end{algorithm}
+
+Regarding the DCA attack, we need to determine the number of traces required to distinguish the correlation of the correct linear combination of node vectors from unrelated ones. However, contrary to the DCA attack, an attacker cannot perform HODCA on the complete set of $\mathcal{N}$ nodes, as it would require verifying $\mathcal{N}^\Ord$ node vectors. As explained in \autoref{subsec:LocalAttacks}, this attack must be paired with a structure analysis step to target specific subsets of nodes. The amount of traces that HODCA requires, therefore, depends on the number of subsets studied and their sizes. The number of traces needed to perform HODCA of order $\Ord$ without finding false positives over a subset of $\W$ nodes and on a countermeasure of noise rate $\tau$ depends on two quantities:
+\begin{itemize}
+    \item Let us denote the number $n$ of subsets of $\W$ node vectors we have to analyze. We then expand each of these subsets to obtain $\binom{\W}{\leq\Ord}$ node vectors. We consider that each of these vectors takes its inner values in zero or one with probability $1/2$. Among these $n\binom{\W}{\leq\Ord}$ to analyze, $\epsilon$ of them are unrelated to the selection vector. Let us denote $a$ the maximum hamming weight among the $n\binom{\W}{\leq\Ord}-\epsilon$ unrelated node vectors.
+    \item Consider the node among the $\binom{\W}{\leq\Ord}$ available ones that corresponds to the linear combination of shares of a scheme weak to the HODCA attack. The inner values of this node vector will match the output of the decoding function with probability $1-\tau$. Let us denote the Hamming Weight of that node vector by $b$.
+\end{itemize}
+For a successful HODCA attack, we need to have enough traces so that the probability that $a>b$ is negligible for every subset that the structure analysis attack requires. We denote this quantity by $C_{\mathcal{N},\tau}$. The number of traces can be chosen following probability computations or empirically \cite{COSADE:BRVW19,DBLP:phd/hal/Wang20c}.
+
+\begin{definition}
+    We denote the HODCA attack of order $\Ord$ by HODCA$_{\Ord}$
+\end{definition}
+
+\begin{proposition}
+    \label{prop:binom}
+    For any fixed $d$, it holds
+    $O\left(\binom{n}{\leq d}\right)=O(n^d)$,
+    for $d$ small compared to $n$.
+\end{proposition}
+
+\begin{proof}
+    Since $d$ is small compared to $n$, we have:
+    \[O\left(\binom{n}{\leq d}\right)=O\left(\sum^d_{k=0}\frac{n!}{k!(n-k)!}\right)= O\left(\sum^d_{k=0}\frac{n^k}{k!}\right)= O\left(\frac{n^d}{d!}\right)= O\left(n^d\right).\]
+\end{proof}
+
+For a window of $\W$ elements, and for $C_{\mathcal{N},\tau}$, the number of traces required to perform the attack successfully depends on the order $\Ord$. With \autoref{prop:binom}, we have a time complexity in $\bigO(|\K|C_{\mathcal{N},\tau}\binom{\W}{\leq\Ord})=O(|\K|C_{\mathcal{N},\tau}\W^\Ord)$ as given in \cite{COSADE:BRVW19}, and a trace complexity in $O(C_{\mathcal{N},\tau})$.
+
+\begin{proposition}
+\label{prop:ISWresistHODCA}
+    ISW$_\ell$ resists HODCA$_\Ord$ with $\Ord<\ell$ and is weak to it if $\Ord\geq\ell$.
+\end{proposition}
+
+\begin{proof}
+    Let us separate the two cases:
+    \begin{itemize}
+        \item \textit{Let us suppose that $\Ord<\ell$:} In that case, the attacker studies the information of at most $\ell-1$ nodes. Since ISW$_\ell$ is $(\ell-1)$-SNI (\cf\autoref{subsec:ISW}), it corresponds to considering that the attacker has information of at most $\ell-1$ shares of ISW$_\ell$. Since, by concept of \autoref{alg:ISWencode}, having access to $\ell-1$ shares of a bit variable encoded by ISW$_\ell$ does not give any information on the encoded value, HODCA$_\Ord$ with $\Ord<\ell$ fails to break ISW$_\ell$.
+        \item \textit{Let us suppose that $\Ord\geq\ell$:} The node corresponding to the selection function $x$ will have been shared such that $x_1\oplus x_2\oplus\cdots\oplus x_\ell = x$. Given a subset of nodes $A=\{x_1,\cdots,x_\ell,\alpha_1,\cdots,\alpha_n\}$, with $\alpha,\cdots,\alpha_n$ unrelated nodes, HODCA of order $\Ord\geq\ell$ starts by expanding A by adding all the combinations of \textsc{xor} of two vectors, then three and so forth and so on. Since $\Ord\geq\ell$, all linear combinations of $\ell$ vectors will also be added, in particular \textsc{xor} of all the shares of ISW$_\ell$: $x_1\oplus \cdots\oplus x_\ell$. Now, for each of these vectors, we compute its correlation with the selection vector $x$. Since we have $x_1\oplus \cdots\oplus x_\ell = x$, with enough traces, the correlation of that added vector is one (perfectly matching the selection vector), while the other correlations are close to 0. For an incorrect selection vector $x'$ we also would have found a correlation close to zero with enough traces. Therefore, HODCA of order $\Ord\geq\ell$ can break ISW$_\ell$.
+    \end{itemize}
+\end{proof}
+
+\subsection{Higher-Degree Decoding Analysis}
+\label{subsec:HDDA}\index{Higher-Degree Decoding Analysis (HDDA)}
+
+We showed in \autoref{subsec:LDA} that the LDA attack is unable to break the BU and DS countermeasures. In \cite{JCEng:GPRW20}, the authors showed that, similarly to the Higher Order DCA attack, it is possible to perform a Higher Degree LDA attack, denoted Higher Degree Decoding Analysis (HDDA), which can thwart these two countermeasures.
+
+Similarly to the HODCA attack, given a degree $d$, the idea behind the HDDA attack is to expand the given subset of node vectors by appending all the \textsc{and} combinations of $d$ or fewer vectors to it. If $d=3$, the set will be expanded by adding all the \textsc{and} combinations of two and three vectors. In total, for a set of $\W$ node vectors and an order $d$, the set will include $\binom{\W}{\leq d}$ node vectors; and then perform the Linear Decoding Analysis to observe if there exists a solution of the linear system in the vectors of this expanded set with one of the selection vectors, which is depicted in \autoref{alg:HDDA}.
+
+\begin{algorithm}
+    \caption{Higher-Degree Decoding Analysis (HDDA)}
+    \label{alg:HDDA}
+    \begin{algorithmic}[1]
+        \Require
+        \Statex\bull The order $d\geq 2$
+        \Statex\bull The set of $\W$ node vectors $A$ over $\mathcal{T}$ traces
+        \Statex\bull The set of $|\mathcal{K}|$ selection vectors $B$ of a single key part over $\mathcal{T}$ traces
+        \Ensure The key parts found, if any
+        \State $\Lambda\gets$ the list of node vectors in $A$
+        \For{$i \in [2,\cdots,d]$}
+            \State $\Lambda\gets \Lambda$ concatenated with all \textsc{and} combinations of $i$ vectors in $A$
+        \EndFor
+        \State\Return{LDA applied to $\Lambda$ and $B$}
+    \end{algorithmic}
+\end{algorithm}
+
+\begin{definition}
+    We denote the HDDA attack of degree $d$ by HDDA$_d$.
+\end{definition}
+
+In \autoref{subsec:LDA}, we explained that for a subset of $\W$ nodes, we needed $\W+\epsilon$ traces to avoid finding false positives. Here, to perform HDDA, since the $\W$ node vectors set will be expanded to contain $\binom{\W}{\leq d}$ node vectors, we will need $\binom{\W}{\leq d}+\epsilon$ traces. Thanks to \autoref{prop:binom}, the trace complexity for HDDA is $O(\W^d)$.
+
+Similarly, we saw in \autoref{subsec:LDA} that the complexity of LDA on a set of $\W$ node vectors is $O(|\mathcal{K}|\W^\omega)$, which we lowered to $O(\mathcal{W}^\omega+|\mathcal{K}|)$ in \autoref{chap:FLDA} using the parity check matrix. Here, computing the \textsc{and} combinations of vectors is negligible, so the time complexity of HDDA$_d$ is $O(\binom{\W}{\leq d}^\omega+|\mathcal{K}|)=O(\W^{d\omega}+|\mathcal{K}|)$.
+
+\begin{proposition}
+\label{prop:HDDAalgebraicallySecureScheme}
+    HDDA$_d$ can't break a degree $d$ algebraically secure countermeasure.
+\end{proposition}
+
+\begin{proof}
+    Consider a $\varepsilon$-error-$d$-AS scheme. By definition of a degree $d$ algebraically secure countermeasure, there is no degree $d$ function of nodes that takes as input the input of the countermeasure that is constant. Therefore, as the selection function is a function of the input, at best, it can be approximated by a function $f$ of error $\varepsilon$. Since HDDA$_d$ distinguishes the selection vector by solving an algebraic system, this error $\varepsilon$ prevents it from resolving it for the correct selection vector, and HDDA$_d$ fails to break a $\varepsilon$-error-$d$-AS scheme.
+\end{proof}
+
+By consequence, since DS (resp. BU) is degree $s$ (resp. 1) algebraically secure, it resists HDDA$_{s-1}$ (resp. LDA).
+
+\begin{proposition}
+\label{prop:HDDA2againstBU}
+    HDDA$_2$ breaks the BU masking scheme.
+\end{proposition}
+
+\begin{proof}
+    Since BU encodes a bit variable $x$ over three shares $(x_1,x_2,x_3)$ such that $x_1\oplus x_2\cdot x_3 = x$, there exist three linear nodes that correspond to these shares. If a subset of $\W$ nodes containing these three shares is being applied HDDA$_2$ on, it will be increased by adding all the degree-2 \textsc{xor} of node vectors. Specifically, the combination $x_2\cdot x_3$ will be added. In the second phase of HDDA, consisting of applying LDA on this expanded set, for the correct selection vector representing the bit variable $x$, the solution of the linear system will be found as $x_1\oplus x_2\cdot x_3 = x$, succeeding in distinguishing the correct key part from the other guesses, hence breaking the BU masking scheme.
+\end{proof}
+
+However, the decoding function of DS$_s$ is not of degree $s$. While it is true that a Boolean function from $\F_2^n\rightarrow\F_2$ can be at most degree $n$, the dummy shuffling decoding function also (and mainly) depends on the flags. Therefore, a combination of degrees $s$ of the shares is not necessarily enough to break DS$_s$. Nonetheless, the authors of \cite{EC:BirUdo21} demonstrated that DS$_s$ is not degree $s$ algebraically secure :
+
+\textit{Proof sketch.} Let us suppose that we choose a set of inputs such that the selection function is constant. In the case of the AES with the selection function presented in \autoref{subsec:SelectionFunction}, this can be achieved by fixing the byte of the input corresponding to the byte of the key we want to break and randomly choosing the 15 other bytes. Depending on the key byte guess of the selection function, we end up with constant selection vectors that are either zero or one.
+  
+Now, an attacker can perform the \textsc{and} (resp. \textsc{or}) combination of $s$ node vectors, and observe what linear combination of $s$ node vectors is matching the 0 (resp. 1) constant vector. Indeed, the main slot will always take the selection function value, and the only difficulty is that it is moving among the dummy slots. If the constant value of the main slot is equal to zero, it ensures that the \textsc{and} combination of all the slots will always be equal to 0; otherwise, it ensures that the \textsc{or} combination of all the slots will always be equal to 1. So the attacker can perform HDDA$_s$ on the nodes to find if there exists such \textsc{and} (resp. \textsc{or}) combination solving the linear system for the zero vector (resp. one vector).%, using the fact that $a \textsc{~or~} b = \textsc{not}(\textsc{not}(a)\cdot \textsc{not}(b))$).
+  
+The attacker will succeed in finding a solution either for the one or the zero constant vector, halving the key byte possibilities. In the case of the AES, since there are $2^8$ different possible values for a key byte, we would need to repeat it 8 times to recover a key byte.
+
+\begin{remark}
+    This attack can be more challenging to execute in practice, as the node vectors are interrelated, and it is possible to find, for instance, three node vectors such that $a=b\oplus c$. Then, the attack would find $a\oplus b\oplus c = 0$, a constant. A possible solution would be to perform the Redundant Node Removal algorithm we introduced in \autoref{subsec:RNR} of \autoref{chap:FLDA}. \qed
+\end{remark}
+
+\subsection{SEL masking scheme}
+\label{subsec:SEL}\index{SEL masking scheme}
+To protect an implementation against both LDA and DCA, Seker \al \cite{TCHES:SekEisLis21} proposed a new masking scheme having a linear part containing multiple linear monomials, while having a non-null linear part.
+
+\begin{definition}
+\label{def:SEL}
+    We denote by SEL$_{\ell,d}$ the Boolean masking scheme with $\ell$ linear shares and degree $d\geq2$, and with the decoding function: $$\mathcal{D}:\F_2^{\ell+d}\rightarrow\F_2, (x_1,\cdots,x_{\ell+d})\mapsto x_1\oplus\cdots\oplus x_\ell\oplus (x_{\ell+1}\cdot x_{\ell+2}\cdots x_{\ell+d})$$
+\end{definition}
+
+In their article, the authors prove that SEL$_{\ell,d}$ achieves $\ell-1$-Non interference security and $d-1$-algebraic security \cite{TCHES:SekEisLis21}.
+
+\begin{proposition}
+    SEL$_{\ell,d}$ resists HODCA of order lesser than $\ell$, and is weak to HODCA of degree greater than or equal to $\ell$.
+\end{proposition}
+
+\begin{proof}
+    Since SEL$_{\ell,d}$ is $(\ell-1)$-Strong Non-Interferent, every combination of $\ell-1$ node vectors does not give more information than combinations of $\ell-1$ shares. Since no \textsc{xor} combination of $\ell-1$ shares results in a boolean function with a non-null correlation with the decoding function of SEL$_{\ell,d}$, the HODCA$_{(\ell-1)}$ fails to break SEL$_{\ell,d}$.
+
+    However, for an order $\Ord\geq\ell$ of HODCA, given a subset of node vectors containing all the shares of the selection vector variable, HDDA$_D$ will increase this set by adding every \textsc{xor} combination of $\Ord$ or fewer node vectors. In particular, it will add the linear part of SEL$_{\ell,d}$. In the second phase, for the correct selection vector only, HODCA$_\Ord$ will find that vector correlating with the correct selection vector, as the non-linear monomial of SEL$_{\ell,d}$ equals zero with probability $1/2^d$, hence breaking SEL$_{\ell,d}$.
+\end{proof}
+
+\begin{proposition}
+    \label{prop:SELresistsHDDA}
+    SEL$_{\ell,d}$ is weak to HDDA of degree greater than or equal to $d$, and under the supposition that it is $(d-1)-$algebraically secure (which was proven wrong recently in \cite{Funk24}), it resists HDDA of degree less than $d$.
+\end{proposition}
+
+\begin{proof}
+    Assuming that SEL$_{\ell,d}$ is degree $(d-1)$-algebraically secure, no function of the input of degree $d-1$ or less matches exactly any of the nodes of the implementation. Therefore, there exists no selection function from the input allowing a degree $d-1$ HDDA to find a matching for the selection function perfectly; hence, the HDDA of degree $d-1$, HDDA$_{(d-1)}$, is thwarted. %However, recently \cite{Funk24} invalidated the algebraic security claim of the SEL masking scheme.
+
+    For a degree $D\geq d$ of HDDA, given a subset of node vectors containing all the shares of the selection vector variable, HDDA$_D$ will increase this set by adding every \textsc{and} combination of $D$ or fewer node vectors. In particular, it will add the non-linear monomial of SEL$_{\ell,d}$. In the second phase, for the correct selection vector only, HDDA$_D$ will find a linear solution to the system, with the non-linear monomial of SEL being added to the node vectors matrix, thereby breaking SEL$_{\ell,d}$.
+\end{proof}
+
+However, the authors of the SEL masking scheme \cite{TCHES:SekEisLis21} did not provide any gadgets for higher degree $d$ instances. Even supposing such gadgets existed, we demonstrated in the same chapter that the official implementation of SEL was incorrect, as some nodes of degree 3 were not present in the traces. Lastly, \cite{Funk24} recently showed in her thesis that the algebraic proof provided by the authors of SEL was incorrect, invalidating the resistance of SEL$_{\ell,d}$ against HDDA$_n$ with $n<d$ of \autoref{prop:SELresistsHDDA}. We will discuss SEL insecurity in more detail in the main content of the thesis.
+
+
+\subsection{State-of-the-art}
+
+\autoref{tab:state-of-the-art} gives an overview of the state-of-the-art attacks and countermeasures presented in this \autoref{sec:AttacksAndCountermeasures}, but it also takes into account the work presented in the different chapters of this dissertation. As explained in \autoref{sec:ThesisOverview}, we will show in \autoref{chap:WBLPN} and \autoref{chap:FLDA} two attacks, namely WBLPN and FLDA, against the SEL masking scheme, the best-known countermeasure at that time. \autoref{tab:state-of-the-art} also shows the countermeasures implemented in \autoref{chap:S5}, $DS\circ ISW$, $ISW\circ DS$, and $S5$, which we believe to be the best solution against modern white-box attacks.
+
+
+\afterpage{%
+    \clearpage% Flush earlier floats (otherwise order might not be correct)
+    %\thispagestyle{empty}% empty page style (?)
+    \begingroup
+    \captionsetup{width=1.5\textwidth}
+    \begin{landscape}% Landscape page
+        \centering % Center table
+        \begin{tabular}{lllllllll}
+            \multirow{2}{*}{Target} & \multirow{2}{*}{Reference} & Algebraic & SNI & \multirow{2}{*}{Noise $\tau$} & Best known & \multirow{2}{*}{Reference} & Window & Traces \\
+            &  & degree & security & & attacks & & complexity & complexity \\
+            
+            \midrule
+            
+            \multirow{2}{*}{ISW$_\ell$} & \multirow{2}{*}{\cite{C:IshSahWag03}}  & \multirow{2}{*}{0} & \multirow{2}{*}{$\ell-1$} & \multirow{2}{*}{0} & LDA & \cite{AC:BirUdo18}, \autoref{chap:FLDA}   & $\mathcal{W}^{\omega}+|\mathcal{K}|$               & $\mathcal{W}$ \\
+            & & & & & CPF-LDA  & \autoref{chap:FLDA}  & $\mathcal{W}^{\omega}g + |\mathcal{K}|t$        & $\mathcal{W} g$ \vspace{1em}\\
+
+            BU & \cite{AC:BirUdo18} & 1 & 0 & $1/4$ & \multirow{2}{*}{DCA$_{\mathcal{N},\tau}$} & \multirow{2}{*}{\cite{CHES:BHMT16}} & \multirow{2}{*}{$ c_{\mathcal{N},\tau}|\mathcal{K}|$} & \multirow{2}{*}{$c_{\mathcal{N},\tau}$} \\
+            DS$_s$ & \cite{EC:BirUdo21} & $s-1$ & 0 & $(s-1)/2s$  & & & &  \vspace{1em}\\
+
+            \multirow{2}{*}{SEL$_{\ell,d}$} & \multirow{2}{*}{\cite{TCHES:SekEisLis21}} & \multirow{2}{*}{$d-1^\textbf{(*)}$} & \multirow{2}{*}{$\ell-1$} & \multirow{2}{*}{$1/2^d$} & WBLPN$_\tau$ & \autoref{chap:WBLPN} & $|\mathcal{K}| \mathcal{W}^{\omega-1} c_d' c_d^{\mathcal{W}}$ & $\mathcal{W} c_d'$\\
+            & & & & & FLDA & \autoref{chap:FLDA} & $\mathcal{W}^{\omega+1}+|\mathcal{K}|\mathcal{W}$ & $\mathcal{W}$  \vspace{1em}\\
+
+            \multirow{2}{*}{DS$_s\circ$ISW$_\ell$} & \multirow{2}{*}{\autoref{chap:S5}} & \multirow{2}{*}{$s-1$} & \multirow{2}{*}{$\ell-1$} & \multirow{2}{*}{$(s-1)/2s$} & HODCA$_{\ell}$ & \cite{COSADE:BRVW19} & $|\mathcal{K}|C_{\mathcal{N},\tau}\mathcal{W}^{\ell}$ & $C_{\mathcal{N},\tau}$ \\
+            & & & & & HOF$_s$LDA & \autoref{chap:FLDA} & $\mathcal{W}^{\omega+s} + |\mathcal{K}|\mathcal{W}^{s}$    & $2^s\mathcal{W}$  \vspace{1em}\\
+
+            \multirow{2}{*}{ISW$_\ell\circ$DS$_s$} & \multirow{2}{*}{\autoref{chap:S5}} & \multirow{2}{*}{$s-1$} & \multirow{2}{*}{$\ell-1$} & \multirow{2}{*}{$(s-1)/2s$} & HODCA$_{\ell}$ & \cite{COSADE:BRVW19} & $|\mathcal{K}|C_{\mathcal{N},\tau}\mathcal{W}^{\ell}$ & $C_{\mathcal{N},\tau}$ \\
+            & & & & & HDDA$_s$ & \cite{JCEng:GPRW20}, \autoref{chap:FLDA} & $\mathcal{W}^{s\omega} +|\mathcal{K}|\mathcal{W}^{s}$  & $\mathcal{W}^s$ \vspace{1em}\\
+
+            \multirow{2}{*}{S5$_{\ell,s}$} & \multirow{2}{*}{\autoref{chap:S5}} & \multirow{2}{*}{$s-1$} & \multirow{2}{*}{$\ell-1$} & \multirow{2}{*}{$(s-1)/2s$} & HODCA$_{\ell}$ & \cite{COSADE:BRVW19} & $|\mathcal{K}|C_{\mathcal{N},\tau}\mathcal{W}^{\ell}$ & $C_{\mathcal{N},\tau}$ \\
+            & & & & & HOF$_s$LDA & \autoref{chap:FLDA} & $\mathcal{W}^{\omega+s} + |\mathcal{K}|\mathcal{W}^{s}$    & $2^s\mathcal{W}$  \vspace{1em}\\
+        \end{tabular}
+        \captionof{table}{Summary of time and trace complexity of relevant trace-based white-box attacks against value hiding countermeasures over $\mathcal{N}$ nodes for a window of size $\mathcal{W}$; $\omega\approx2.8$ is the matrix multiplication exponent; $\ell$, $d$ and $s$ denote the numbers of linear, nonlinear shares and number of slots respectively; $|\mathcal{K}|$ is the number of selection functions ($\ge4096$ for the AES); $c_{\mathcal{N},\tau}$ and $C_{\mathcal{N},\tau}$ are the numbers of traces to make the probability to have a false positive negligible; $g$ is the number of selection function groups (16 for the AES, see \autoref{chap:FLDA}); $t$ is the fraction of the points of interest among all nodes (3\,-\,5\% for CPF-LDA); $c_d=(1-2^{-d})^{-1}$, $c'_d=\frac{-\ln{(1-2^{-d})}}{(1/2-2^{-d})^2}$. \\
+        \textbf{(*)} The algebraic degree $d-1$ proof of the SEL masking scheme was recently proven wrong \cite{Funk24}, \textit{c.f.} \autoref{subsec:SEL}.}
+        \label{tab:state-of-the-art}
+    \end{landscape}
+    \endgroup
+    \clearpage% Flush page
+}

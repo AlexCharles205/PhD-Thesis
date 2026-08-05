@@ -1,0 +1,208 @@
+\section{Symmetric-key Cryptography}
+\label{sec:SymmetricCryptography}
+
+\subsection{Symmetric-key Security}
+\label{subsec:SymmetricSecurity}
+
+% CCA1 = non-adaptive
+% CCA2 = adaptive
+% CCA3 = adaptive + integrity
+
+%\cite{FOCS:BDJR97} % Concrete Treatment (LOR/ROR) : CCA
+%\cite{AC:BelNam00} % AE: CCA2=CPA+PTXT, CCA3=CPA+CTXT
+%\cite{EPRINT:Shrimpton04} % CCA3 = CPA + AUTH = CPA + CTXT
+
+We recall now the classic indistinguishability security notions and games of symmetric cryptography.
+
+\begin{definition}[{\cite{AC:BelNam00}}]
+A symmetric encryption scheme is a tuple of stateless algorithms $(K,E,D)$.
+%
+The randomized key generation algorithm K takes no input and
+returns a key $k$.
+%
+The randomized encryption algorithm $E$ takes as input a key $k$ and a plaintext $p$ to return a ciphertext $c$.
+%
+The deterministic decryption algorithm $D$ takes as input the key $k$ and a string $c$ to return
+either the corresponding plaintext $p$ or the symbol $\fuckoff$.
+%
+We require that $D_k(E_k(p)) = p$ with probability one for all $p$, where the probability is over the choice of $k$ and the randomness of $E$. 
+\end{definition}
+
+We will need the following security notions, namely indistinguishability under chosen-plaintext attack (IND-CPA)\index{INDistinguishability under chosen-plaintext attack (IND-CPA)}, indistinguishability under chosen-ciphertext attack\index{INDistinguishability under Chosen-Ciphertext Attack (IND-CCA)} \cite{FOCS:BDJR97,AC:BelNam00} (non-adaptive - IND-CCA1, adaptive - IND-CCA2), authenticated encryption (IND-CCA3 as in \cite{EPRINT:Shrimpton04}). Informally, in the corresponding games exposed in \autoref{subsec:SymmetricSecurity}, an adversary has access to the \emph{encryption oracle} and has the goal to win the indistinguishability challenge: the adversary can submit two messages, obtain the encryption of one of them, and guess which one it was. In the chosen ciphertext games, the adversary has additional access to the \emph{decryption oracle}. In IND-CCA1, the decryption was only accessible before the challenge was started. In IND-CCA2, the decryption can also be called afterward, except that the challenge ciphertexts cannot be queried. In IND-CCA3 (also known as authenticated encryption), producing any new valid ciphertext not produced by the oracle also qualifies as a win.
+
+\begin{definition}
+Let $(K, E, D)$ be an encryption scheme as described above. For $G \in (\text{\rm IND-CPA}, \text{\rm IND-CCA1}, \text{\rm IND-CCA2}, \text{\rm IND-CCA3})$ and the corresponding procedures given in \autoref{fig:sym-games}, for an adversary $\mathcal{A}$, define $\mathrm{Exp}_{G,\mathcal{A}}$ as a probabilistic experiment where the \textbf{Initialize} procedure is executed once and then the adversary is executed while having oracle access to all other procedures. Calling the \textbf{Finalize} procedure finishes the experiment. Set $\mathrm{Exp}_{G,\mathcal{A}}\Rightarrow1$ if "Win" was returned during the experiment (either from the \text{Forge} (IND-CCA3) or from the \text{Finalize} procedures), and $\mathrm{Exp}_{G,\mathcal{A}}\Rightarrow0$ otherwise. The advantage of the adversary is defined as \[
+\text{\bf{Adv}}_{(K,E,D)}^{G}(\mathcal{A}) = 2\cdot\Pr[\mathrm{Exp}_{G,\mathcal{A}} \Rightarrow 1]-1.
+\]
+We say that $(K,E,D)$ achieves $G$-security if the advantage is negligible for all efficient adversaries.
+\end{definition}
+
+\begin{figure}
+\centering
+\framebox{\parbox[t]{.45\textwidth}{
+    \setlength{\itemindent}{0cm}
+    \begin{algorithmic}
+        \small
+        \State $\rhd$ (IND-CPA)
+        \State \underline{\bf proc Initialize}()
+        \State $k \getsr K();~b\getsr(0,1)$
+        \vspace{.95em}
+        \State \underline{{\bf proc Enc}($p$)}
+        \State $c \getsr E_k(p);~$\Return$c$
+        \vspace{.95em}
+        \State \underline{{\bf proc LR}($p_0,p_1$)}
+        \State $c \getsr E_k(p_b);~$\Return$c$
+        \vspace{.95em}
+        \State \underline{{\bf proc Finalize}($b'$)}
+        \State If $(b'=b)$ \Return Win\\else \Return Loose
+        \State\State\State\State
+    \end{algorithmic}
+}}
+\framebox{\parbox[t]{.45\textwidth}{
+    \setlength{\itemindent}{0cm}
+    \begin{algorithmic}
+        \small
+        \State $\rhd$ (IND-CCA1 / non-adaptive)
+        \State \underline{\bf proc Initialize}()
+        \State $k \getsr K();~b\getsr(0,1);~f\gets0$
+        \vspace{.95em}
+        \State \underline{{\bf proc Enc}($p$)}
+        \State $c \getsr E_k(p);~$\Return$c$
+        \vspace{.95em}
+        \State \underline{{\bf proc Dec}($c$)}
+        \State If $f = 0$ then \Return$D_k(c)$\\else \Return$\fuckoff$
+        \vspace{.95em}
+        \State \underline{{\bf proc LR}($p_0,p_1$)}
+        \State $c \getsr E_k(p_b);~f \gets 1;~$\Return$c$
+        \vspace{.95em}
+        \State \underline{{\bf proc Finalize}($b$)}
+        \State If $(b'=b)$ \Return Win\\else \Return Loose
+    \end{algorithmic}
+}}
+\framebox{\parbox[t]{.45\textwidth}{
+    \setlength{\itemindent}{0cm}
+    \begin{algorithmic}
+        \small
+        \State $\rhd$ (IND-CCA2 / adaptive)
+        \State \underline{\bf proc Initialize}()
+        \State $k \getsr K();~b\getsr(0,1);~S\gets\emptyset$
+        \vspace{.95em}
+        \State \underline{{\bf proc Enc}($p$)}
+        \State $c \getsr E_k(p);~$\Return$c$
+        \vspace{.95em}
+        \State \underline{{\bf proc LR}($p_0,p_1$)}
+        \State $c \getsr E_k(p_b);~S \gets S\cup(c);~$\Return$c$
+        \vspace{.95em}
+        \State \underline{{\bf proc Dec}($c$)}
+        \State If $c \notin S$ then \Return$D_k(c)$\\else \Return$\fuckoff$
+        \vspace{.95em}
+        \State \underline{{\bf proc Finalize}($b$)}
+        \State If $(b'=b)$ \Return Win\\else \Return Loose
+        \vspace{.95em}
+    \end{algorithmic}
+}}
+\framebox{\parbox[t]{.45\textwidth}{
+    \setlength{\itemindent}{0cm}
+    \begin{algorithmic}
+        \small
+        \State $\rhd$ (IND-CCA3 / authenticated)
+        \State \underline{\bf proc Initialize}()
+        \State $k \getsr K();~b\getsr(0,1);~S\gets\emptyset$
+        \vspace{.95em}
+        \State \underline{{\bf proc Enc}($p$)}
+        \State $c \getsr E_k(p);~S \gets S\cup(c);~$\Return$c$
+        \vspace{.95em}
+        \State \underline{{\bf proc LR}($p_0,p_1$)}
+        \State $c \getsr E_k(p_b);~S \gets S\cup(c);~$\Return$c$
+        \vspace{.95em}
+        \State \underline{{\bf proc Forge}($c$)}
+        \State If $c \notin S$ and $D_k(c)\ne\fuckoff$ \Return Win
+        \vspace{.95em}
+        \State \underline{{\bf proc Finalize}($b$)}
+        \State If $(b'=b)$ \Return Win\\else \Return Loose
+        \vspace{.95em}
+    \end{algorithmic}
+}}
+\caption{Security games for symmetric-key encryption}
+\label{fig:sym-games}
+\end{figure}
+
+We note that the described security notions are designed to formalize and quantify an adversary's ability to extract confidential information from encryption/decryption oracles or to compromise integrity. The games themselves are formal constructs that do not directly correspond to attack scenarios.
+
+A forgery\index{Forgery} attack consists of creating a new plaintext that will be considered valid by the scheme. Note that the CCA1 model itself does not prohibit any forgeries, although often a successful forgery leaks information about the scheme. Indeed, the decryption oracle is useless if forgeries are complex to create. It is well known that authenticated encryption (IND-CCA3) follows from IND-CPA security and security against forgeries (integrity). We will explore these ideas further in \autoref{sec:cca}.
+
+In the CCA2 model, it is sufficient to create a forgery related to one of the challenge plaintexts, so that the two challenge ciphertexts can be distinguished. An instantiation of this idea is formalized below. An example would be a forgery that only changes a part of the corresponding plaintext (e.g., one or a few bits).
+
+\begin{proposition}
+\label{st:forgery-breaks-cca2}
+Let $\mathcal{P} \subseteq \F_2^n$ be a set of messages, $\vec{p}_0 \in \mathcal{P}$ and $\vec{p}_1 \in \overline{\mathcal{P}}$. If, given an encryption $\vec{c}=E_{\vec{k}}(\vec{p}_b), b \in(0,1)$, an adversary can produce a valid ciphertext $\vec{c}'$ decrypting to $D_{\vec{k}}(\vec{c}')=\vec{p}_b'$, where $\vec{p}_b$ and $\vec{p}_b'$ are either both in $\mathcal{P}$ or both outside, then the target encryption scheme is not IND-CCA2-secure.
+\end{proposition}
+
+In the CCA3 model, it is sufficient to create any forgery (called \emph{existential forgery}) to win the game, by design. In most cases, this is the main attack direction against a scheme claiming IND-CCA3 security. Otherwise, as outlined above, the attacker must contend with the scheme's IND-CPA security.
+
+\begin{definition}
+\label{def:randomness-redundancy}
+Let $E: \F_2^n \to \F_2^m$, $D: \F_2^m \to \F_2^n\cup(\fuckoff)$ be encryption / decryption functions (note that $E$ implicitly takes randomness as an extra input). For each possible key $\vec{k}$, define the \emph{randomness} of $E_{\vec{k}}$ by $\Rand(E_{\vec{k}})$, and the \emph{redundancy} of $D_k$ by $\Redun(D_{\vec{k}})$, such that :
+\begin{align*}
+    &\Rand(E_{\vec{k}}) = \log_2{|\Ima(E_{\vec{k}}))|} - n\\
+    &\Redun(D_{\vec{k}}) = m - \log_2{|(\vec{c} \in \F_2^m \mid D_{\vec{k}}(\vec{c}) \ne \fuckoff)|}.
+\end{align*}
+\end{definition}
+
+For simplicity, we will assume that both measures are independent of the chosen key, that each message has exactly $2^{\Rand(E_{\vec{k}})}$ possible encryptions, and that each valid ciphertext can be produced by the encryption function with the same key. In this case, the general inequality $m \ge n + \Rand(E_{\vec{k}}) + \Redun(D_{\vec{k}})$ becomes an equality $\Rand(E_{\vec{k}}) + \Redun(D_{\vec{k}}) = m - n$.
+
+The primary objective of these measures is to demonstrate that ciphertext expansion is necessary and that reducing the ciphertext size constitutes a valid attack.
+
+\begin{proposition}
+\label{prop:INDCPA}
+An encryption scheme $E_{\vec{k}}$ can be attacked in the IND-CPA model in $\bigO(\sqrt{2^{\Rand(E_{\vec{k}})}})$ queries and operations.
+\end{proposition}
+\begin{proof}
+The attacker creates a pool of $\bigO(\sqrt{2^{\Rand(E_{\vec{k}})}})$ encryptions of $\vec{p}_0$ and an analogous pool for the challenge $\vec{p}_b$. If $b=0$, with overwhelming probability there will be a collision due to the birthday paradox, and no collisions if $b=1$.
+\end{proof}
+
+By definition of redundancy\index{Redundancy}, the probability of a randomly sampled ciphertext to be valid is $2^{-\Redun(D_k)}$.
+
+\begin{proposition}
+A decryption scheme\index{Decryption scheme} $D_{\vec{k}}$ can be attacked in the IND-CCA3 model in $\bigO(2^{\Redun(D_{\vec{k}})})$ queries and operations.
+\end{proposition}
+
+In particular, it follows that IND-CCA3 security of $\lambda$ bits requires at least an expansion of $m-n \ge 3\lambda$ bits ($\Rand \ge 2 \lambda$ and $\Redun \ge \lambda)$.
+
+\subsection{Advanced Encryption Standard}
+\label{subsec:AES}
+
+In 2001, the National Institute of Standards and Technology (NIST)\footnote{\url{https://csrc.nist.gov/projects/cryptographic-standards-and-guidelines/archived-crypto-projects/aes-development}} established the Rijndael cipher \cite{CARDIS:DaemenR98a} as the new  Advanced Encryption Standard (AES)\index{Advanced Encryption Standard (AES)} \cite{AES}. In this work, we will study attacks and countermeasures on the AES, as it is the primary symmetric cryptography standard and has been extensively studied in the context of white-box cryptography. For instance, the WhiBox competitions of 2017\footnote{\url{https://whibox.io/contests/2017/}} and 2019\footnote{\url{https://whibox.io/contests/2019/}} were on this primitive. However, the work presented is not limited to this algorithm.
+
+The AES has different variants depending on the desired key size; however, we will focus on the 128-bit key AES, which uses a 128-bit input. The AES is composed of 10 rounds, each consisting of four functions, as depicted in \autoref{alg:AES}.
+
+\begin{algorithm}
+    \caption{The 128-bit AES}
+    \label{alg:AES}
+    \begin{algorithmic}[1]
+    \Require A 128-bit input $p$ and a 128-bit key $k$
+    \Ensure  A 128-bit output $c$
+    \State $K\gets$ The 10 round keys derived from $k$
+    \State $S\gets $AddRoundKey$(p,K,0)$
+    \For{$r\in (1,\cdots,9)$}
+        \State $S\gets$ SubBytes$(S)$
+        \State $S\gets$ ShiftRows$(S)$
+        \State $S\gets$ MixColumns$(S)$
+        \State $S\gets$ AddRoundKey$(S,K,r)$
+    \EndFor
+    \State $S\gets$ SubBytes$(S)$
+    \State $S\gets$ ShiftRows$(S)$
+    \State $c\gets$ AddRoundKey$(S,K,10)$
+    \State \Return{$c$}
+    \end{algorithmic}
+\end{algorithm} 
+
+In this variant, we represent each of the 16 bytes of the input plaintext $p$ as a cell of a $4\times4$ matrix. I will now briefly present the four operations of the AES.
+
+\paragraph{SubBytes}\index{SubBytes} is the substitution layer of the AES that takes each of the 16 cells (bytes) of the state individually and passes it through a look-up table. This lookup table is called the AES Sbox, and contains $2^8=256$ elements, such that each of the $2^8$ state byte possibilities is linked to a unique output. The SubBytes is a non-linear bijective function.
+
+\paragraph{ShiftRows}\index{ShiftRows} takes each line of the $4\times4$ state and shifts it by $(0,1,2,3)$ elements respectively. For instance, the third line $(a,b,c,d)$ of the state will be shifted by two elements and will be equal to $(c,d,a,b)$ after ShiftRows.
+
+\paragraph{MixColumns}\index{MixColumns} takes each of the columns of the AES state, considers it as elements of the vector space of dimension four over the Rijndael field, and multiplies them by a matrix. The Rijndael field is $\F_2 [X]/\langle X^8+X^4+X^3+X+1\rangle$, the finite field of $2^8$ elements.
+
+\paragraph{AddRoundKey}\index{AddRoundKey}\index{Round key} takes the round key of the $r^{th}$ round and \textsc{xor}s it bit by bit to the state. The round keys are derived from the master key of the AES. I will not detail the key derivation process; it is essential to note that protecting the round key information from a white-box attacker is just as important as protecting the master key.

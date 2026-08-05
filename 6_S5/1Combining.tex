@@ -1,0 +1,161 @@
+\section{Combining countermeasures}
+\label{sec:ISWoDSDSoISW}
+
+The idea suggested in \cite{AC:BirUdo18,EC:BirUdo21,TCHES:ChaUdo24,AC:ChaUdo25} was to combine two countermeasures to prevent algebraic and correlation attacks. While it is clear that ISW is a good candidate for avoiding correlation attacks, there are two solutions to prevent algebraic attacks. The first approach is to use a nonlinear masking scheme based on high-degree monomials, such as BU or SEL$_{1,d}$. The second approach is Dummy Shuffling.
+
+\paragraph{Combining ISW with BU or SEL} We decided not to focus on the high-degree monomial-based masking schemes, as none of them can achieve algebraic security of arbitrary order. In \cite{TCHES:SekEisLis21}, the authors brought algebraic security up to degree three, which is weak to HDDA of degree three (in time complexity $O(\W^{3\omega-1} +|\K|\W^{3})$). Furthermore, the noise rate of such schemes decreases as the degree increases, which is a vulnerability highlighted by in \autoref{chap:WBLPN}. Moreover, to avoid the filtering attacks presented in \cite{TCHES:ChaUdo24}, we would need to have multiple nonlinear monomials, which might result in a heavy countermeasure. Lastly, \cite{Funk24} reveals a flaw in their security proof regarding linear algebra attacks. Therefore, we focused on combinations of ISW with Dummy Shuffling.
+
+%On the other hand, it is possible to accomplish any algebraic security order using Dummy Shuffling at a reasonable cost.
+
+% \begin{remark}
+%     The composition order also matters for ISW and a high-degree monomials-based masking scheme. Indeed, given a circuit C, $\text{ISW}_\ell(C)$ will transform a bit variable $v$ in $v=x_1\oplus\cdots\oplus x_\ell$, then, by applying a nonlinear masking scheme such as $\text{SEL}_{1,3}$, $v$ has decoding function $v=(x_{1,1}\oplus x_{1,2}\cdot x_{1,3}\cdot x_{1,4})\oplus\cdots\oplus(x_{\ell,1}\oplus x_{\ell,2}\cdot x_{\ell,3}\cdot x_{\ell,4})$, which has a noise rate $\tau=1-\left(\frac{7}{8}\right)^3$.
+    
+%     Doing the opposite and applying $\text{SEL}_{1,d}$ first will transform $v$ into $v=x_1\oplus x_2\cdot x_3\cdot x_4$. Applying $\text{ISW}_\ell$ transforms the decoding function into $v=(x_{1,1}\oplus\cdots\oplus x_{1,\ell})\oplus(x_{2,1}\oplus\cdots\oplus x_{2,\ell})\cdot(x_{3,1}\oplus\cdots\oplus x_{3,\ell})\cdot(x_{4,1}\oplus\cdots\oplus x_{4,\ell})$, which has a noise rate $\tau=1-\frac{7}{8}$, which is closer to $\frac{1}{2}$ and therefore better to prevent correlation attacks.
+% \end{remark}
+
+\subsection{ISW then Dummy Shuffling}
+
+A first method to combine these two countermeasures would be to apply one on a circuit $C'\gets \text{ISW}(C)$, then the second one $C''\gets \text{DS}(C')$. We will denote the transformation that applies ISW and then Dummy Shuffling to a circuit by $\text{DS}\circ\text{ISW}$. Analogously, we denote the transformation that applies Dummy Shuffling and then ISW to a circuit by $\text{ISW}\circ\text{DS}$. Interestingly, the order in which the two countermeasures are applied matters.
+
+Applying the ISW masking scheme with $\ell$ linear shares replaces every bitwise gate in the original circuit $C$ with gadgets and every bit variable with $\ell$ shares. Applying Dummy Shuffling with $s$ slots to this modified circuit $\text{ISW}(C)$ duplicates it $s$ times, then generates the input-shuffling phase, the output-selection phase, and \textsc{xor}s shuffled random vectors to every \textsc{and} gate constituting the ISW \textsc{and} gadgets. The construction is illustrated in \autoref{fig:isw-then-ds}.
+
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\columnwidth]{Pictures/DSoISW.png}
+\caption{Applying ISW and then Dummy Shuffling.}
+\label{fig:isw-then-ds}
+\end{figure}
+% \begin{center}
+%     \includegraphics[width=0.9\columnwidth]{Pictures/DSoISW.png}
+% \end{center}
+
+%Therefore, given the flags $f$, a bit variable $v$ will be replaced by:
+For such a scheme and given the flags $f$, a bit variable $v$ will be shared of $s\ell$ shares $x_{i,j}, i\in(1,\cdots,\ell), j\in(1,\cdots,s)$, such that:
+\begin{align*}
+    v&=\text{Unshuffle}_f\left((x_{1,1}\oplus\cdots\oplus x_{\ell,1}),\cdots,(x_{1,s}\oplus\cdots\oplus x_{\ell,s})\right)\\
+    &=\text{Unshuffle}_f(x_{1,1},\cdots,x_{1,s})\oplus\cdots\oplus\text{Unshuffle}_f(x_{\ell,1},\cdots,x_{\ell,s})
+\end{align*}
+
+\paragraph{Correlation analysis} In this case, determining the noise rate of the implementation would not provide information on how to perform the most efficient HODCA attack, as the noise rate would be computed using an algebraic function involving the $s\ell$ shares, resulting in a corresponding HODCA of order $s\ell$.
+
+Instead, we propose an order-$\ell$ HODCA attack that consists of \textsc{xor}ing the shares $(x_{1,1}\oplus\cdots\oplus x_{\ell,1})$.
+%AU:redundant:
+%which would result on an order $\ell$ HODCA. 
+This \textsc{xor} result matches the decoding function when the main slot corresponds to the \textsc{xor}ed shares, which happens with probability $\frac{1}{s}$. Still, also when the main slot does not correspond, but the random value that the \textsc{xor}ing function takes is correct, which happens with probability $\frac{s-1}{s}\cdot\frac{1}{2}$. Therefore, the two function mismatches with probability $p=\frac{s-1}{2s}$, resulting in an HODCA attack of order $\ell$ and noise $p$.
+%Let us determine how often the \textsc{xor} of all the shares $\{x_{1,1}\oplus\cdots\oplus x_{\ell,1}\}$ of one slot would be equal to the original variable $v$. Each of the other $\{x_{1,i}\oplus\cdots\oplus x_{\ell,i}\}, i\in\{2,\cdots,s\}$ are equal to the main slot with probability $\frac{1}{s}$, and takes random value with probability $\frac{s-1}{2s}$. Thus, an error occurs with probability $p=1-(1-\frac{s-1}{2s})^s$.
+
+%Thus, the noise to perform HODCA is $p$, different from $\frac{1}{2}$, so some node vectors will correlate with some selection vectors. HODCA$_{\ell,p}$ can break $\text{DS}\circ\text{ISW}$, which has a time complexity of $\W^\ell\cdot T_{\ell,p}$ with $T_{\ell,p}$ the number of traces required to perform the attack.
+
+\paragraph{Algebraic analysis} In \cite{EC:BirUdo21}, the authors showed that Dummy Shuffling resists HDDA of degree matching the number of dummy slots, here $s-1$. Since ISW does not bring any algebraic resistance, HDDA of degree $d=s$ can break $\text{DS}\circ\text{ISW}$, which has a time complexity of $\W^{d\omega} +|\K|\W^{d}$. 
+
+\paragraph{Filtering analysis} It is possible to find a better complexity that solely depends on $s$, by performing a Higher-Order Filtering attack. Indeed, \cite{TCHES:ChaUdo24} proposed an algorithm to filter multiple nodes simultaneously, allowing any node vector to be fixed to a desired value.
+
+With $\text{DS}\circ\text{ISW}$, every \textsc{xor} gate is refreshed using \autoref{alg:DSrefresh}, which will \textsc{xor} random values to the dummy slots, and a zero to the main slot. Even if the main slot is unknown, we know it is not located where these random values from the refresh are equal to one. So, using Higher-Order filtering of order $s-1$, we can choose the subset of traces where the node vectors corresponding to these shuffled random values equal one.
+
+For this filtered subset of traces where this condition holds, we can ensure that the last random value left free of constraints will always be equal to zero, hence fixing the main slot to a single slot. Now that the main slot is always the same, we have removed the Dummy Shuffling algebraic security, making $\text{DS}\circ\text{ISW}$ weak to an LDA attack. Performing the HOF$_{s-1}$-LDA attack has a time complexity in $\W^{s-1+\omega} + |\K|\W^{s-1}$, which is better than HDDA of degree $d=s$.
+
+\medskip
+\paragraph{Lambda security} To help compare countermeasures against all the attacks, we introduce the security parameter $\lambda$. From this definition, we can write the countermeasure's parameters as a function of $\lambda$, for it to be $\lambda$ secure.
+\begin{definition}
+    \label{def:securityparameter}
+    We say that a countermeasure achieves $\lambda$-security if no non-invasive local attack with time complexity in $o(\W^\lambda)$ can break it with non-negligible probability, considering a single selection vector ($|\K|=1$).
+    %under the supposition that the selection vector set $\K$ is reduced to one selection vector: $|\K|=1$.
+\end{definition}
+The two main threats of DS$_s\circ$ISW$_\ell$ are HODCA$_\ell$ and HOF$_{\ell-1}$-LDA, with complexities $\bigO(\mathcal{W}^{\ell})$ and $\bigO(\mathcal{W}^{\omega+s})$, respectively (with $|\K|=1)$. Therefore, to achieve $\lambda$-security, we need to have parameters $\ell\geq\lambda$ and $s\geq\lambda-\omega\approx\lambda-3$ (with $s>0$).
+
+
+\subsection{Dummy Shuffling then ISW}
+
+By applying Dummy Shuffling first, we duplicate the entire circuit $C$ onto $s$ slots, add the input-shuffling and output-selection phases, and \textsc{xor}s shuffled random vectors to all the \textsc{and} gates. Now, we apply ISW to this modified circuit $DS(C)$ and replace every \textsc{xor} and \textsc{and} gate with \textsc{xor} and \textsc{and} gadgets, and every variable with $\ell$ shares. Contrary to $\text{DS}\circ\text{ISW}$, we can observe that the input-shuffling and output-selection phases are here protected by ISW, adding a new layer of obfuscation. The construction is illustrated in \autoref{fig:ds-then-isw}.
+% \begin{center}
+% \includegraphics[width=0.9\columnwidth]{Pictures/ISWoDS.png}
+% \end{center}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\columnwidth]{Pictures/ISWoDS.png}
+\caption{Applying Dummy Shuffling and then ISW.}
+\label{fig:ds-then-isw}
+\end{figure}
+
+\paragraph{Security analysis} Since $\text{ISW}\circ\text{DS}$ has the same decoding function as $\text{DS}\circ\text{ISW}$, we can also perform the same HODCA$_{\ell,p}$ and HDDA$_{s}$ attacks. However, the shuffled random vectors of Dummy Shuffling are shared here, forcing the previous Higher-Order Filtering LDA attack presented against $\text{DS}\circ\text{ISW}$ to be of order $\ell s -1$, and therefore impractical.
+
+
+\paragraph{Implementation size} Surprisingly, for the same parameters $\ell$ and $s$, $\text{ISW}\circ\text{DS}$ has a different implementation size than $\text{DS}\circ\text{ISW}$, as shown experimentally in \autoref{tab:comparisonISWoDSandDSoISW}. Indeed, ISW and Dummy Shuffling have different costs of transforming an \textsc{and} and a \textsc{xor} gate. Since transforming an \textsc{and} gate creates new \textsc{xor} and \textsc{and} gates, applying them in a different order changes the overall size of the implementation.
+
+%\afterpage{
+\begin{table}[htbp]
+    \centering
+    \setlength{\tabcolsep}{4pt}
+    %ISWoDS
+    \begin{tabular}{l|lllllll}
+        \multicolumn{7}{c}{ISW$_\ell\circ$DS$_s$}\\
+        \backslashbox{$l$}{$s$} & 2 & 3 & 4 & 5 & 6 & 7\\
+        \midrule
+        2 & 0.2 & 1.0 & 1.2 & 1.6  & 2.1  & 2.5 \\
+        3 & 0.7 & 1.7 & 2.1 & 2.8  & 3.5  & 4.2 \\
+        4 & 1.1 & 2.7 & 3.2 & 4.2  & 5.3  & 6.3 \\
+        5 & 1.6 & 3.7 & 4.5 & 6.0  & 7.5  & 8.9 \\
+        6 & 2.1 & 5.0 & 6.0 & 8.0  & 10.0 & 12.0 \\
+        7 & 2.7 & 6.5 & 7.8 & 10.4 & 12.9 & 15.5 \\
+    \end{tabular}
+    \quad
+    %DSoISW
+    \begin{tabular}{l|lllllll}
+        \multicolumn{7}{c}{DS$_s\circ$ISW$_\ell$}\\
+        \backslashbox{$l$}{$s$} & 2 & 3 & 4 & 5 & 6 & 7\\
+        \midrule
+        2 & 0.4 & 1.0 & 1.3 & 1.8 & 2.2 & 2.7 \\
+        3 & 0.9 & 1.7 & 2.1 & 2.9 & 3.7 & 4.5 \\
+        4 & 1.3 & 2.4 & 3.1 & 4.3 & 5.6 & 6.8 \\
+        5 & 1.9 & 3.3 & 4.2 & 6.0 & 7.7 & 9.5 \\
+        6 & 2.5 & 4.3 & 5.5 & 7.9 & 10.3 & 12.7 \\
+        7 & 3.2 & 5.4 & 7.0 & 10.1 & 13.2 & 16.3 \\
+    \end{tabular}
+    \caption{Comparison of the implementation size (in millions of gates) between ISW$_\ell\circ$DS$_s$ and DS$_s\circ$ISW$_\ell$ applied to a 10-round AES (31k gates), using the implementation given in the \texttt{wboxkit} tool\protect\footnotemark.
+    \label{tab:comparisonISWoDSandDSoISW}
+    }
+\end{table}
+\footnotetext{See \url{https://github.com/hellman/wboxkit}.}
+%}
+\begin{theorem}
+\label{theo:sizeISWoDSandDSoISW}
+    Let $C$ be a circuit constituted of $n_\oplus$ \textsc{xor} gates and $n_\wedge$ \textsc{and} gates.
+    \begin{itemize}
+        \item $\text{DS}_s\circ\text{ISW}_\ell(C)$ has an overhead of $(6s-4)(\ell^2-\ell)n_\wedge$ \textsc{and} gates,\\
+        and $s(2\ell^2-2\ell)n_\wedge+\ell sn_\oplus$ \textsc{xor} gates.
+        \item $\text{ISW}_\ell\circ\text{DS}_s(C)$ has an overhead of $(6s-4)(\ell^2-\ell)n_\wedge$ \textsc{and} gates,\\
+        and $(6s-4)(2\ell^2-2\ell)n_\wedge+ \ell sn_\oplus$ \textsc{xor} gates.
+    \end{itemize}
+\end{theorem}
+
+\begin{proof}
+    ISW$_\ell$ transforms one \textsc{and} gate into $\ell^2-\ell$ \textsc{and} gates and $2\ell^2-2\ell$ \textsc{xor} gates, and transforms one \textsc{xor} gate into $\ell$ \textsc{xor} gates. For the whole implementation (input-encoding, evaluation, and output-selection phases) Dummy Shuffling transforms one \textsc{and} gate into $6s-4$ \textsc{and} gates, and transforms one \textsc{xor} gates into $s$ \textsc{xor} gates \cite{EC:BirUdo21}.
+
+    Let us begin by $\text{DS}_s\circ\text{ISW}_\ell(C)$: given a circuit $C$ made of $n_\wedge$ \textsc{and} gates and $n_\oplus$ \textsc{xor} gates, $\text{ISW}_\ell(C)$ will have $(\ell^2-\ell)n_\wedge$ \textsc{and} gates and $(2\ell^2-2\ell)n_\wedge+\ell n_\oplus$ \textsc{xor} gates. Finally, $\text{DS}_s\circ\text{ISW}_\ell(C)$ will have a total of $(6s-4)(\ell^2-\ell)n_\wedge$ \textsc{and} gates, and $s\left((2\ell^2-2\ell)n_\wedge+\ell n_\oplus\right)$ \textsc{xor} gates.
+    
+    Likewise, for $\text{ISW}_\ell\circ\text{DS}_s(C)$ and for the same circuit C with $n_\wedge$ \textsc{and} gates and $n_\oplus$ \textsc{xor} gates, $\text{DS}_s(C)$ will have $(6s-4)n_\wedge$ \textsc{and} gates and $sn_\oplus$ \textsc{xor} gates. Finally, $\text{ISW}_\ell\circ\text{DS}_s(C)$ will have $(6s-4)(\ell^2-\ell)n_\wedge$ \textsc{and} gates and $\ell sn_\oplus+(6s-4)(2\ell^2-2\ell)n_\wedge$ \textsc{xor} gates.
+\end{proof}
+
+\FloatBarrier
+%S5
+% \begin{table}[]
+%     \begin{tabular}{l|lllllll}
+%         \backslashbox{$l$}{$s$} & 2 & 3 & 4 & 5 & 6 & 7\\
+%         \midrule
+%         2 & 0.0 & 0.4 & 0.5 & 0.6 & 0.8 & 0.9 \\
+%         3 & 0.3 & 0.6 & 0.7 & 0.9 & 1.1 & 1.3 \\
+%         4 & 0.6 & 0.9 & 1.0 & 1.3 & 1.5 & 1.7 \\
+%         5 & 0.8 & 1.2 & 1.4 & 1.7 & 2.0 & 2.3 \\
+%         6 & 1.2 & 1.6 & 1.9 & 2.3 & 2.6 & 3.0 \\
+%         7 & 1.6 & 2.1 & 2.5 & 2.9 & 3.4 & 3.9 \\
+%     \end{tabular}
+% \end{table}
+
+In theory, both $\text{DS}_s\circ\text{ISW}_\ell(C)$ and $\text{ISW}_\ell\circ\text{DS}_s(C)$ have the same number of \textsc{and} gates, but they have different numbers of \textsc{xor} gates. More precisely, $\text{ISW}\circ\text{DS}$ has $(6-\frac{4}{s})$ times more \textsc{xor} gates. However, in practice, $\text{ISW}\circ\text{DS}$ has less than $\text{DS}\circ\text{ISW}$. This can be explained by the pseudorandom generator used in \texttt{wboxkit} not being included in the theoretical estimate, since applying a countermeasure after another also masks the PRNG of the first countermeasure and adds a new, second one.
+
+\paragraph{Lambda security} The two main threats of ISW$_\ell\circ$DS$_s$ are HODCA$_\ell$ and HDDA$_s$, of complexity $\bigO(\mathcal{W}^{\ell})$ and $\bigO(\mathcal{W}^{\omega s})$, respectively (with $|\K|=1)$. Following \autoref{def:securityparameter}, to achieve $\lambda$-security we need to have parameters $\ell\geq\lambda$ and $s\geq\lceil\frac{\lambda}{\omega}\rceil\approx\lceil\frac{\lambda}{3}\rceil$.
+
+The difference between ISW$_\ell\circ$DS$_s$ and DS$_s\circ$ISW$_\ell$ lies in the requirement of their respective parameter $s$. For instance, to achieve 10-security, $\text{DS}\circ\text{ISW}$ would need $\ell=10$ and $s=8$ while $\text{ISW}\circ\text{DS}$ would need $\ell=10$ and $s=4$, resulting in ISW$_\ell\circ$DS$_s$ being much lighter for equivalent security.
+
+\paragraph{Conclusion} In general, $\text{ISW}\circ\text{DS}$ has an equivalent implementation size to $\text{DS}\circ\text{ISW}$ given the same parameters $\ell$ and $s$, has the advantage of obfuscated input-shuffling and output-selection phases, resists the same correlation and algebraic attacks, and has better resistance against filtering attacks. Therefore, $\text{ISW}\circ\text{DS}$ is preferable to $\text{DS}\circ\text{ISW}$ in every regard.

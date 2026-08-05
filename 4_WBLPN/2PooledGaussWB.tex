@@ -1,0 +1,257 @@
+\section{Adapting the LPN-solving Pooled Gauss Algorithm}
+\label{sec:PooledGaussWB}
+
+In this section, we instantiate the LPN attack using a basic Pooled Gauss algorithm (generally considered as folklore knowledge and analyzed in \cite{C:EssKubMay17}), which can also be considered as the LPN version of the Information Set Decoding (ISD) algorithm by Prange \cite{Prange}. We present the modifications brought to the Pooled Gauss algorithm to make it work efficiently in the white-box context. Although more powerful advanced LPN algorithms exist, they may introduce unnecessary complexity and are unlikely to provide significant speedups at small-size instances occurring in the white-box setting. Consideration of these algorithms is left as future work.
+
+\subsection{Description of Pooled Gauss for pure LPN}
+\label{subsec:LPNPooledGauss}
+For an LPN of dimension $\W$ and noise rate $\tau$, the idea is to first ask the LPN oracle for $O(\W^2)$ noisy linear equations and store them in a matrix $M_{\texttt{pool}}$ and a vector $\Vec{b}_{\texttt{pool}}$. From $M_{\texttt{pool}}$, we can choose randomly a \emph{sample} of $\W$ equations, giving us a sub-matrix $M_{\text{spl}}$ of size $\W\times\W$ and a vector $\Vec{b}_{\text{spl}}$ corresponding to the chosen \emph{sample}. If $M_{\text{spl}}$ is not invertible, then we sample another one until we find an invertible one. We have $(1-\tau)^{\W}$ chance that all of these $\W$ equations have the noise equal to zero. When this happens, using Gaussian elimination, we can find the solution $\Vec{x}$ to the system $M_{\text{spl}}\Vec{x}=\Vec{b}_p$.
+
+We can now ask the LPN oracle for $m$ new noisy linear equations that we store in a $m\times\W$ matrix $M_v$ and a vector $\Vec b_v$. Then we verify that $\HW(M_v\Vec{x}+\Vec{b}_v)$ is approximately equal to $\tau m$, rather than to $m/2$. If this holds, we consider that we solved the LPN instance; otherwise, at least one of our noisy equations of our selected \emph{sample} might have a noise equal to one. In that case, we sample another couple of matrices and vectors from the same pool, and verify it with newly generated $M_v$ and $\Vec b_v$, until we find a solution to the LPN instance.
+
+More precisely, rather than verifying that $\HW(M_v\Vec{x}+\Vec{b}_v)$ is approximately equal to $\tau T$, the authors of \cite{C:EssKubMay17} propose two parameters $\alpha$ and $\beta$, which correspond respectively to the probability of rejecting the right solution and the probability of accepting an incorrect solution. These parameters are used to determine a threshold $c$ and a value $m$ which are used to determine if we accept or not a solution:
+
+
+\begin{align}
+\label{eq:Threshold}
+    m &:= \left( \frac{\sqrt{\frac{3}{2}\ln(\frac{1}{\alpha})} + \sqrt{\ln(\frac{1}{\beta})}}{\frac{1}{2}-\tau}\right)^2 \\
+    c &:= \tau m + \sqrt{3 \left(\frac{1}{2} - \tau\right) \ln\left(\frac{1}{\alpha}\right)m}\nonumber
+\end{align}
+
+After finding a solution $\Vec{x}$ and generating $M_v$ and $\Vec{b}_v$, we will use the threshold parameter $c$ to verify if $HW(M_v\Vec{x}+\Vec{b}_v)\leq c$. If so, we return $\Vec{x}$ as the solution, otherwise, we choose another \emph{sample} and redo the previous steps.
+The procedure is summarised in \autoref{PooledG}.
+
+\begin{algorithm}
+    \caption{PooledGauss}\label{PooledG} 
+    \begin{algorithmic}[1]
+    \Require $\tau$, $\W$, $\alpha=\frac{1}{2^\W}$, $\beta=\left(\frac{1-\tau}{2}\right)^\W$, and an access to an LPN$_{\W,\tau}$ oracle
+    \Ensure $\Vec{x}$, solution of the LPN instance
+    \State $m := \left( \frac{\sqrt{\frac{3}{2}\ln(\frac{1}{\alpha})} + \sqrt{\ln(\frac{1}{\beta})}}{\frac{1}{2}-\tau}\right)^2$
+    \State $c := \tau m + \sqrt{3 \left(\frac{1}{2} - \tau\right) \ln\left(\frac{1}{\alpha}\right)m}$
+    \State $(M_{\texttt{pool}},\Vec{b}_{\texttt{pool}})\gets LPN^{\W^2}_{\W,\tau}$
+    \Do
+        \Do
+            \State $M_{\text{spl}} \gets$ $\W$ different randomly-chosen rows of $M_{\texttt{pool}}$
+        \doWhile{$M_{\text{spl}} \notin GL_\W(\F_2)$}
+        \State $\Vec{b}_{\text{spl}} \gets$ the $\W$ elements of $\Vec b_{\texttt{pool}}$ corresponding to the randomly-chosen rows of $M_{\texttt{pool}}$
+        \State $\Vec{x}:=M_{\text{spl}}^{-1}\Vec{b}_{\text{spl}}$
+        \State $(M_v,\Vec{b}_v)\gets LPN^m_{\W,\tau}$
+    \doWhile{$\HW(M_v\Vec{x}+\Vec{b}_v) > c$}
+    \State \Return $\Vec{x}$
+    \end{algorithmic}
+\end{algorithm}
+ 
+\subsection{Pooled Gauss adaptation in white-box cryptography}
+\label{subsec:PGWB}
+
+\paragraph{Avoiding \textsc{xor} of nodes}
+To adapt Pooled Gauss to the white-box model, we first need to reduce the input window to the subset of the columns that span the column space and are linearly independent. The analyzed white-box implementation may contain some \textsc{xor} gates, which implies that some nodes are the sum over $\F_2$ of two closely-located nodes. This generates a lot of windows where some of the columns are linearly dependent, which prevents finding a \emph{sample} of rows that form an invertible matrix. We will denote the number of linearly independent columns of a window of size $\W$ by $\W'$, which corresponds to the effective dimension of the LPN problem.
+
+\paragraph{Adding a stop condition}
+In the standard LPN problem, it is guaranteed that there exists a solution, whereas in our white-box problem, it is likely that a given window does not contain all the linear shares of the sensitive bit of a selection function. Therefore, we need to determine the number of attempts $\A$ to find a solution in a \emph{sample} having an invertible matrix. 
+\begin{definition}
+    We denote the probability parameter of finding at least one \textbf{n}oise-\textbf{f}ree \textbf{m}atrix after $\A$ iterations by  $p_{\text{nfm}}$.
+\end{definition}
+Since the probability of having a noise-free sampled matrix is $(1-\tau)^{\W}$, the probability of finding at least one noise-free matrix after $\A$ attempts is $p_{\text{nfm}} = 1-(1-(1-\tau)^\W)^\A$. Knowing $p_{\text{nfm}}$, we can determine
+\begin{equation}
+\label{eq:A}
+\A=\frac{\ln(1-p_{\text{nfm}})}{\ln(1-(1-\tau)^\W)} \approx \frac{-\ln(1-p_{\text{nfm}})}{(1-\tau)^\W}
+\end{equation}
+(using $\ln(1+x)=x+O(x^2)$), the number of attempts of trying to find a solution $\Vec{x}$ corresponding to an invertible sampled matrix $M_{\text{spl}}$ necessary to achieve $p_{\text{nfm}}$ chance of having at least one of these sample matrices being noise-free.
+
+\paragraph{Avoiding false-positives}
+For the same given window, we need to solve Pooled Gauss not once, but for every key guess of a set $\K$, which has an impact on the threshold $c$. Indeed, since we will repeat Pooled Gauss on the same window $|\K|$ times, it increases the probability of finding a false positive. $\beta$ being the probability of accepting an incorrect solution should be adapted such that after $|\K|$ iterations of Pooled Gauss it is equal to the value that it has in the original algorithm. Therefore, we have the same computation (c.f. \autoref{eq:Threshold}) for the threshold $c$, and the same probability of rejecting the correct solution $\alpha$, while having $\beta$ changed from $\beta = \frac{1}{\A} \cdot \frac{1}{2^{\W}} = \left(\frac{1-\tau}{2}\right)^{\W}$ (in \cite{C:EssKubMay17}) to $\beta = \frac{1}{\A\cdot|\K|} \cdot \frac{1}{2^{\W}} = \frac{1}{|\K|}\cdot \left(\frac{1-\tau}{2}\right)^{\W}$.
+
+\paragraph{Determining the number of traces}
+\label{subsec:traces}
+
+We denote the number of traces of the pool used for the \emph{samples} generation by $\mathcal{T}_p$ and the number of traces needed to verify a solution of a sample by $m$; such that $\mathcal{T}=\mathcal{T}_p+m$. The separation is done to satisfy the theoretical independence assumption. In practice, the samples can be drawn from all the $\mathcal{T}$ traces; it is only important to exclude the initial sample from the verification step.
+
+For the latter, we need to create traces to allow the verification of our found solution $\Vec{x}$ following the Pooled Gauss algorithm with our modified $\beta$ (\textit{c.f.} \autoref{subsec:PGWB}). This value is given by $m$, following the computation given in \autoref{eq:Threshold}, but for $\beta = \frac{1}{|\K|}\cdot \left(\frac{1-\tau}{2}\right)^{\W}$.
+
+For the former, we need to select several traces that avoid sample collisions and minimize noise. It is important to say that this parameter does not have any impact on the time complexity (\textit{c.f} \autoref{subsec:complexity}), but only on memory usage, which is not significant for this algorithm. Therefore, by choosing, for instance, $\mathcal{T}_p=5\W$, we can ensure that the number of rows that have noise would be approximately $\tau\mathcal{T}_p$. Similarly, since we can create $\binom{\mathcal{T}_p}{\W}$ different combinations of $\W$ rows from $\mathcal{T}_p$ available ones, by choosing $\mathcal{T}_p$ big enough to avoid having too much noise by chance, we already lower enough the probability of finding a collision.
+
+In practice, one can choose $\mathcal{T}=m+\W$, and sample the matrix $M_{\text{spl}}$ from the $\mathcal{T}$ traces, and use the $\mathcal{T}-\W$ remaining one to verify the found solution. 
+\subsection{Optimizations with linear algebra}
+\label{subsec:OptLinAlg}
+Since we perform Pooled Gauss for each of the key possibilities of the key guesses set $\K$, instead of finding $\A$ invertible matrices from different samples for each of the $|\K|$ key guesses, we can use the same invertible matrix for each of the key guesses. Since the same invertible matrix is used for the $|\K|$ key guesses, we can compute its inverse once and use it for all the remaining computations.
+
+Let us denote the $\W\times\W$ sampled matrix from the $\mathcal{T}_p\times\W$ array containing traces for sampling $M_{\texttt{pool}}$ by $M_{\text{spl}}$, and the vector  of the $\W$ respective entries of $S_{\texttt{pool}}$ by $\overrightarrow{S_k^s}$, for a given key guess $k\in\K$. Likewise, let us denote the $m\times\W$ verification matrix consisting of the $m$ dedicated traces by $M_v$, and its corresponding selection vector by $\overrightarrow{S_k^v}$. Let us denote the matrix containing all selection vectors for sampling (resp. verifying) by $S_s$ (resp. $S_v$). Finally, let $\Vec{x}$ be the searched linear combination of the matrix that minimizes the Hamming weight of the error vector $\Vec{e} = \Vec{e_s} || \Vec{e_v}$, where the Pooled Gauss algorithm aims for $\Vec{e_s}=0$. Then, we have:
+
+\begin{align*}
+\begin{bmatrix}
+    \Vec{e_s} \stackrel{?}{=} 0 \\
+    \horzbar\horzbar\\
+    \Vec{e_v}
+\end{bmatrix} =
+    \begin{bmatrix}
+    M_{\text{spl}} \\
+        \horzbar\\
+    M_v
+    \end{bmatrix}
+    \begin{bmatrix}
+            \Vec{x}
+    \end{bmatrix}
+    +
+    \begin{bmatrix}
+            \overrightarrow{S_k^s} \\
+            \horzbar\\
+            \overrightarrow{S_k^v} 
+    \end{bmatrix}
+    &=
+    \begin{bmatrix}
+     M_{\text{spl}} \\
+     \horzbar\\
+     M_v
+    \end{bmatrix}
+    \begin{bmatrix}
+           M_{\text{spl}}^{-1}
+            \end{bmatrix}
+    \begin{bmatrix}
+            M_{\text{spl}}
+            \end{bmatrix}
+    \begin{bmatrix}
+            \Vec{x}
+            \end{bmatrix}
+    +
+    \begin{bmatrix}
+            \overrightarrow{S_k^s} \\
+            \horzbar\\
+            \overrightarrow{S_k^v} 
+    \end{bmatrix}\\
+    &=\begin{bmatrix}
+     \text{Id}_\W \\
+     \horzbar\horzbar\horzbar\\
+     M_vM_{\text{spl}}^{-1}
+    \end{bmatrix}
+    \begin{bmatrix}
+            \overrightarrow{M_{\text{spl}}x}
+    \end{bmatrix}
+    +
+    \begin{bmatrix}
+            \overrightarrow{S_k^s} \\
+            \horzbar\\
+            \overrightarrow{S_k^v} 
+    \end{bmatrix}
+\end{align*}
+ We now are searching for $\overrightarrow{M_{\text{spl}}x}$ minimizing the total weight. Because the upper part of the first matrix became the identity, then $\overrightarrow{M_{\text{spl}}x}$ has to be equal to $\overrightarrow{S_k^s}$ (under the hypothesis $\Vec{e_s}=0$). Therefore, the total weight that we want to minimize depends only on $\Vec{e_v} = \left[M_vM_{\text{spl}}^{-1}\right]\overrightarrow{S_k^s}+\overrightarrow{S_k^v}$, and has to be smaller than the threshold $c$ defined in \autoref{eq:Threshold}.
+ 
+ Since we will have to find an $\Vec{x}$ for each of the key possibilities of the set $\K$, we can write the problem as:
+\begin{align*}
+    &\begin{bmatrix}
+    M_{\text{spl}} \\
+        \horzbar\\
+    M_v
+    \end{bmatrix}
+    \begin{bmatrix}
+        \\
+        \overrightarrow{x_1} \cdots \overrightarrow{x_{|\K|}}
+        \\
+        \\
+    \end{bmatrix}
+    +
+    \begin{bmatrix}
+        \overrightarrow{S_1^s} &\cdots& \overrightarrow{S_{|\K|}^s}\\
+        \horzbar&\cdots&\horzbar\\
+        \overrightarrow{S_1^v} &\cdots& \overrightarrow{S_{|\K|}^v}\\
+    \end{bmatrix}
+    \\=
+    &\begin{bmatrix}
+    \text{Id}_\W \\
+        \horzbar\horzbar\horzbar\\
+    M_vM_{\text{spl}}^{-1}
+    \end{bmatrix}
+    \begin{bmatrix}
+        \\
+        \overrightarrow{M_{\text{spl}}x_1} \cdots \overrightarrow{M_{\text{spl}}x_{|\K|}}
+        \\
+        \\
+    \end{bmatrix}
+    +
+    \begin{bmatrix}
+        \overrightarrow{S_1^s} &\cdots& \overrightarrow{S_{|\K|}^s}\\
+        \horzbar&\cdots&\horzbar\\
+        \overrightarrow{S_1^v} &\cdots& \overrightarrow{S_{|\K|}^v}\\
+    \end{bmatrix}
+\end{align*}
+For the same reason, we can fix $\overrightarrow{M_{\text{spl}}x_i}$ to $\overrightarrow{S_i^v}$, for $i\in \{1,\cdots,|\K|\}$, which gives us:
+\[M_vM_{\text{spl}}^{-1}\left[\overrightarrow{S_1^s} \cdots \overrightarrow{S_{|\K|}^s}\right]+\left[\overrightarrow{S_1^v} \cdots \overrightarrow{S_{|\K|}^v}\right]= M_vM_{\text{spl}}^{-1}S_s+S_v= E\]
+If one of the columns of the resulting $m\times|\K|$ matrix $E$ has Hamming weight less than the threshold $c$, then its corresponding key guess becomes a good candidate. If none of the columns satisfy this inequality, then we might have chosen a noisy sample, or at least one share of the researched sensitive bit is not contained in the current window. The probability of the former should be negligible according to the chosen number of traces.
+
+\subsection{Resulting algorithm}
+\label{subsec:resultingalgorithm}
+
+\index{White-Box Learning Parity with Noise (WBLPN)}
+\autoref{WBLPN} presents the WBLPN algorithm for a single window. This algorithm needs to have as input the different probabilistic parameters to ensure its success: $m, c, \mathcal{T}_v$, and $\A$, as well as two arrays $M$ and $S$ containing respectively the traces and the selection vectors.
+
+The algorithm begins by separating the traces and selection vector values in two groups of length $T_p$ and $m$: respectively, one for sampling, the other for verifying solutions found. Thereafter, it will iteratively create a $\W\times\W$ matrix $M_{\text{spl}}$ from the traces for sampling until $M_{\text{spl}}$ is invertible.
+Once an invertible sampled matrix $M_{\text{spl}}$ is found, the algorithm gets its corresponding selection vectors in the form of $\W\times|K|$ matrix $S_s$. The algorithm now computes the matrix $E$ following \autoref{subsec:OptLinAlg} to observe if one of the resulting columns of $E$ has a Hamming weight less than $c$. If so, the key guess corresponding to the same column in $S$ might be a correct guess.
+
+\renewcommand{\floatpagefraction}{.8}%
+
+\newcommand{\bull}{{\footnotesize$\bullet$}\xspace}
+\begin{algorithm}
+    \caption{WBLPN}
+    \label{WBLPN}
+    \begin{algorithmic}[1]
+        \Require
+        \Statex \bull window size $\W$
+        \Statex \bull expected maximum noise rate $\tau$
+        \Statex \bull number of key guess possibilities $|\K|$
+        \Statex \bull number of traces used to sample $m$ (\textit{c.f.} \autoref{eq:Threshold})
+        \Statex \bull threshold value $c$ (\textit{c.f.} \autoref{eq:Threshold})
+        \Statex \bull number of traces used to verify a solution $T_v$
+        \Statex \bull required number of attempts $\A$ to achieve $p_{\text{nfm}}$ chance of finding a solution
+        \Statex \bull $(m+T_p)\times\W$ array $M$ containing the traces, with columns linearly independent
+        \Statex \bull $(m+T_p)\times|\K|$ array $S$ containing their corresponding selection vectors
+        \Ensure A value of $k\in\{1,\cdots,|\K|\}$ such that the $k^{th}$ column of $\mathrm{S}$ is a solution vector corresponding to a correct key guess, if it exists.
+        \State $M_{\texttt{pool}}\gets$ the first $T_p$ traces values of $M$
+        \State $S_{\texttt{pool}}\gets$ the first $T_p$ traces values of $S$
+        \State $M_v\gets$ the last $m$ traces values of $M$
+        \State $S_v\gets$ the last $m$ traces values of $S$
+        \For{\texttt{$i\in\{1,\cdots,\A\}$}}
+        \Do
+            \State $M_{\text{spl}} \gets$ $\W$ different randomly-chosen rows of $M_{\textrm{pool}}$
+        \doWhile{$M_{\text{spl}} \notin GL_{\W}(\F_2)$}
+        \State $S_s\gets$ the same subset of $\W$ rows constituting $M_{\text{spl}}$ from $S_{\texttt{pool}}$ 
+        \State $E\gets M_vM_{\text{spl}}^{-1}S_s+S_v$
+        \For{\texttt{$j\in\{1,\cdots,|\K|\}$}}
+            \If{the Hamming Weight of the $j^{th}$ column of $E$ is $\leq c$}
+                \State \Return the $j^{th}$ element of $\K$
+            \EndIf
+        \EndFor
+    \EndFor
+    \end{algorithmic}
+\end{algorithm}
+
+It is important to highlight that the array $M$ should contain linearly independent columns to allow the algorithm to create invertible matrix samples $M_{\text{spl}}$, as explained in \autoref{subsec:PGWB}. If this requirement is not met, the algorithm will not finish.
+To make WBLPN work, we need to remove linearly dependent columns.
+This implies that the dimension of the LPN problem may decrease below the expected dimension $\W$. 
+Therefore, to save time in practice, all parameters $m, c, \mathcal{T}_v$ and $\A$ should be precomputed for all window sizes $w\leq\W$, allowing us to reduce the computation time of the algorithm if some XOR node vectors are present inside a given window.
+
+\begin{remark}
+In the real case, the noise rate of a masking scheme polynomial may not be known. Fortunately, executing the algorithm for a noise rate $\tau$ ensures that it will work for any noise rate $\tau'\leq\tau$.
+Similarly, the attack does not require $\mathcal{T}$ knowledge of the actual masking scheme or countermeasure used and will succeed in all cases with the approximation error below $\tau$.
+\end{remark}
+
+\subsection{Time complexity for a single window}
+\label{subsec:complexity}
+
+First, we recall the complexity analysis of PooledGauss for LPN from \cite{C:EssKubMay17}. They set $\alpha = 1/2^{\W}, \beta = \frac{1}{\A} \cdot\frac{1}{2^{\W}} = \left(\frac{1-\tau}{2}\right)^{\W}$,
+so that $m = O\left(\frac{-\W\ln(1-\tau)}{(1/2-\tau)^2}\right)$ traces are required to ensure strong enough filtering of wrong solutions.
+Since we need to test a factor of $|\K|$ times more candidate solutions (most of which are wrong), we need to set $\beta = \frac{1}{\A\cdot|\K|} \cdot \frac{1}{2^{\W}}$. Note that the factor $\frac{1}{2^{\W}}$ was added in \cite{C:EssKubMay17} to ensure that the probability of failure decreases exponentially with $\W$, while it suffices to fix a constant failure probability (e.g. $2^{-64}$), which although does not change the asymptotic complexity.
+
+Recall that the algorithm runs for $\A$ iterations of sampling a square submatrix of the trace matrix, with $\A = O((1-\tau)^{-\W})$ (the hidden constant depends on the desired success rate). In each iteration, the following main steps are performed:
+\begin{enumerate}
+    \item Computation of $M_{\text{spl}}^{-1} \in \F_2^{\W\times\W}$, with complexity $O(\W^{\omega})$, where $\omega$ is the matrix multiplication constant.
+    
+    \item Computation of $M_v \times M_{\text{spl}}^{-1}$, where $M_v$ and the resulting matrix have sizes $m \times \W$. Since $m > \W$, this can be done in at most $\left\lceil\frac{m}{\W}\right\rceil$ matrix multiplications of size $\W\times\W$. The complexity is thus $O(\W^{\omega-1} m) = O\left(\W^{\omega} \cdot \frac{-\ln{(1-\tau)}}{(1/2-\tau)^2}\right)$.
+
+    \item Computation of $(M_v \times M_{\text{spl}}^{-1}) \times S_{s}$, which is the product of $m \times \W$ and $\W \times |\K|$ matrices. Since $m > \W$ and assuming $|\K| > \W$, the multiplication can be done in $\W\times \W$ blocks in time $O\left(\W^{\omega} \cdot  \frac{m}{\W} \cdot\frac{|\K|}{\W}\right) = O\left(\W^{\omega-1} \cdot |\K| \cdot \frac{-\ln{(1-\tau)}}{(1/2-\tau)^2}\right)$.
+    
+    Note that without the optimization from \autoref{subsec:OptLinAlg}, this operation would essentially be expressed as $|\K|$ matrix-vector products costing $O(m \cdot \W \cdot |\K|) = O\left(\W^2 \cdot |\K| \cdot \frac{-\ln{(1-\tau)}}{(1/2-\tau)^2}\right)$. Therefore, the optimization saves the factor $\W^{3-\omega}$. For example, using practical Strassen's algorithm, the savings factor is about $\W^{0.2}$.
+\end{enumerate}
+
+The other operations such as the addition of $m\times |\K|$ matrices and scanning for low-weight columns are negligible compared to the operations outlined above. Assuming $|K|>\W$, the complexity is dominated by the third step.
+
+We conclude with the final time complexity $O\left(\frac{\W^{\omega-1}}{(1-\tau)^{\W}} \cdot |\K| \cdot \frac{-\ln{(1-\tau)}}{(1/2-\tau)^2} \right)$. Note that the last term is upper bounded by 4.6 for $\tau\le 1/4$ and so can be ignored for low error rates (this covers the cases of our interest, as higher error rates are too expensive to solve in a practical time).

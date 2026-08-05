@@ -1,0 +1,258 @@
+\section{Local attacks and Haystack ciphers}
+\label{sec:theory}
+
+% ----------------------
+
+In this section, our aim is to establish a generic formal attack model encompassing a wide variety of attacks, based both on trace analysis and fault injections. The key feature of the covered attacks is \emph{locality}: the attacks focus on a certain part of the white-box implementation, essentially treating the remaining parts as black boxes (oracles).
+Although our model hides many implementation details from an adversary, control over certain intermediate variables is extremely powerful, as evidenced by numerous attacks that can be mounted in this model.
+Therefore, securing implementations even in such a restricted model is still a very ambitious goal.
+%however, we will show that various existing countermeasures can be used to obtain reassuring results.
+The new generic model of local attacks motivates the modeling of concrete countermeasures as symmetric-key encryption schemes (the \emph{haystack ciphers}), one of the key concepts in this paper.
+
+%\subsection{Symmetric-key encryption from countermeasures}
+%\label{subsec:SymEnc}
+
+%%{maybe a paragraph/subsection about the essence of local trace-based attacks: locality + assume window contains an encoding of a predictable value (selection function)}
+
+%%{rewrite a bit, the idea here is to formalize a restricted attack model using oracles that include most automated attacks (local trace-based and local faults)}
+
+% --------------------
+
+\subsection{Motivation}
+
+Consider the goal of formalizing the generic automated trace-based attacks from the literature (e.g., DCA \cite{CHES:BHMT16}, LDA \cite{AC:BirUdo18,JCEng:GPRW20}, LPN \cite{TCHES:ChaUdo23}, Filtering \cite{TCHES:ChaUdo24}, etc.). These attacks analyze sliding windows over computational traces across multiple executions of the implementation (e.g., multiple plaintext encryptions).
+%At their core, these attacks do not require any \emph{structural} information about the implementation and process neighborhoods of computational samples in the traces. Although data-dependency analysis (e.g., based on the circuit graph) can significantly enhance the efficiency of the attacks \cite{TCHES:GouRivWan20,TCHES:TGCX23}, it can be partially deterred by basic obfuscation methods, yet a robust solution is currently out of reach.
+%
+An obvious approach to model trace-based attacks is to give the adversary access to the computational traces without providing any structural/data-dependency information. Unfortunately, for typical fan-in-2 arithmetic circuits, this approach degenerates to the full white-box setting. Indeed, an adversary may simply reconstruct the full circuit by a combinatorial attack of a small order. This can be done, for example, by guessing the positions of the two inputs and the output of a gate in the computational traces and testing the gate relation. The recovery can be further generalized and optimized by various techniques, but we leave this out of the scope of this work.
+
+The discussion above leads us to the key idea of giving the adversary \emph{unrestricted} access but only \emph{to a small region} of the computational traces (the window in typical trace-based attacks). In order to stay in the restricted model, the region should be not too large as to not include any important data-dependency information. For example, observing both the inputs and the output of a gate reveals a potential link between these nodes, which can lead to improved attacks. At the same time, the region should contain enough information about the internal state so that the model fairly evaluates countermeasures.
+
+
+The general scenario can be formalized as follows. The region (window) of the computational traces observed by an adversary can be viewed as an \emph{oracle} available to the adversary. The adversary may choose arbitrary inputs/plaintexts for the implementation and observe the intermediate computations falling in the region.
+Although many trace-based attacks are usually mounted in the known plaintext setting (e.g., DCA, LDA, etc.), there is no meaningful reason to restrict adversaries from choosing plaintexts arbitrarily and adaptively. In particular, some works showed how to exploit the CPA capability to improve the attacks \cite{EC:BirUdo21,TCHES:TGLZ23,TCHES:ChaUdo24}; countermeasures such as linear/nonlinear masking or shuffling provide their intended security even in the CPA setup.
+
+% ---------------------
+
+\subsection{Local attack models}
+\index{Local attack}
+
+Formally, consider a white-box implementation of a function $C: \F_2^n \to \F_2^m : \vec{x} \mapsto \vec{y}$. We consider a vector of intermediate variables $\vec{s} \in \F_2^{n_s}$ which can be expressed as a function $S$ of the input $\vec{x}$ (since in the white-box context all intermediate values are functions of the input). We will call $S$ \emph{the leakage function}.
+The vector $\vec{s}=S(\vec{x})$ can be arbitrarily augmented by additional intermediate values $\vec{r} = R(x) \in \F_2^{n_r}$ so that a pair $(\vec{r},\vec{s})$ encompasses a full intermediate computational state of the implementation. In other words, there exist functions
+$R: \F_2^n \to \F_2^{n_r}$,
+%
+$S: \F_2^n \to \F_2^{n_s}$,
+%
+$Y: \F_2^{n_r}\times \F_2^{n_s} \to \F_2^m$ such that $C = Y \circ (R||S)$ (see \autoref{fig:trace-oracle}).
+
+Here, $R$ is only needed to complete the decomposition of the implementation formally and is not relevant for the attacks; the $(\vec{r},\vec{s})$-decomposition of an internal state also suggests that we are looking into intermediate variables of some implementation and not an arbitrary unrelated leakage function. In this formalization of local trace-based attacks,  the adversary is given oracle access to the function $S$ and to the full function $C$ (this allows us to consider selection functions built from the ciphertext). We emphasize that the underlying implementations of $S$/$C$ are unavailable to the adversary. However, we do not restrict the adversary's actions when attacking the implementation using the given oracles.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}{.48\textwidth}
+        \centering
+        \includegraphics{Pictures/local-model-1.pdf}
+        \caption{Formal representation of a local trace-based attack \emph{without} faults (Local Trace Model).}
+        \label{fig:trace-oracle}
+    \end{subfigure}%
+    \hfill
+    \begin{subfigure}{0.48\textwidth}
+        \centering
+        \includegraphics{Pictures/local-model-2.pdf}
+        \caption{Formal representation of a local trace-based attack \emph{with} faults (Local Fault Model).}
+        \label{fig:trace-oracle-fault}
+    \end{subfigure}
+\end{figure}
+
+%%{The problem that I have with the fault model is that: let's say that S returns $a,b,a\oplus b,\$$. Faulting $a$ has an impact on $a\oplus b$, not only the output. Yes, we supposed that the nodes are unrelated, but in reality they are. I understand that we just want to explain the studies made on the decoding function, although we need to be careful that a reviewer does not point at that.}
+
+This viewpoint also allows us to incorporate many families of \emph{fault injection} attacks in the model. For this purpose, we endow the adversary with the ability to \emph{modify} the intermediate value vector $\vec{s}$ during computations and obtain the corresponding ``faulty'' output of the implementation. Equivalently, we provide the adversary with an \emph{oracle} $F$ mapping an input pair $(\vec{x},\vec{s})$ to $Y(R(\vec{x}),\vec{s})$. This oracle allows one to inject any modification $\vec{s}'$ (a fault) into the intermediate vector $s$ which is already available to the adversary, and obtain the corresponding faulty ciphertext $Y(R(\vec{x}),\vec{s}')$ (see \autoref{fig:trace-oracle-fault}). This model covers many powerful fault attacks such as DFA, SIFA, dummy computation elimination, etc.
+
+
+\begin{definition}[Local Trace/Fault Model]
+\label{def:model-generic}
+Consider an implementation of a function $C: \F_2^n \to \F_2^m$. Let
+$R: \F_2^n \to \F_2^{n_r}$,
+%
+$S: \F_2^n \to \times \F_2^{n_s}$,
+%
+$Y: \F_2^{n_r}\times \F_2^{n_s} \to \F_2^m$ be such that $C = Y \circ (R||S)$.
+
+In the \emph{local trace model} (LTM), the adversary aims to attack the implementation given only oracle (black-box) access to functions $S$ and $C$.
+
+In the \emph{local fault model} (LFM), the adversary is given, in addition, access to the oracle $F: \F_2^n \times \F_2^{n_s} \to \F_2^m : (\vec{x},\vec{s}) \mapsto Y(R(\vec{x}),\vec{s})$.
+\end{definition}
+
+\paragraph{On the choice of $S$}
+The choice of the leakage function $S$ is a \emph{parameter} of the above definition. Some choices of $S$ may lead to attacks while others may not. For example, $S$ can be set to include full implementation and in this case our model deteriorates to pure white-box (since it is not local anymore). Choices of smaller $S$ but which include data dependencies may potentially leak relations between variables, which would then be too specific to implementation details.
+
+Since our goal is to evaluate various countermeasures, we will mainly focus on leakage functions containing protected (encoded) representations of a sensitive internal state. We will not consider internal wires of gadgets since most existing generic attacks apply directly to the encoded states. Similarly, we will not consider leakage of supporting components such as PRNG or fault detection; the main focus is on secure intermediate computations.
+
+
+%In this paper, we will reinterpret many trace- or fault-based attacks inside our model
+
+%A long-term goal could be to achieve security for all choices of $S$ that an adversary may sample.
+%However, we initiate the study by only considering leakage functions corresponding to encoded representations of sensitive intermediate values. We will not consider  internal wires of involved gadgets (although we expect that they
+
+%In this paper, we will only consider ``aligned'' choices of $S$ corresponding to encoded intermediate computations. By the alignment we mean that, in particular, we will analyze encodings used by countermeasures but not the internal wires of gadgets. 
+
+
+% ---------------------
+\if\Draft1
+\subsection{Local trace-based attacks}
+
+The second component of a typical trace-based attack is the hypothesis that the window considered in the computational trace contains information about some predictable value (a selection function). Testing the hypothesis is the main goal of such attacks since this allows us to distinguish correct selection functions and ultimately recover a part of the secret key.
+
+
+% ---------------------
+
+\subsection{Local fault injection attacks}
+
+%{This might be redundant with the explanations of faults attacks in the white-box setting: Since there is almost no other attack in white-box than DFA, there is not much to explain other than showing the attacker's capabilities. It seems logical to me that whether these capabilities belong to local fault attacks or not should be discussed in the same section as the one they are presented.}
+
+%{I agree with old Alex : these two sections are overkill, I would rather do a paragraph in one of the two sections to explain what local / fault attacks can or can't be mounted in that setting.}
+
+% ---------------------
+\fi
+
+\subsection{Countermeasure model: Haystack cipher}
+\label{subsec:CountermeasureModel}\index{Haystack cipher}
+
+In the following, we consider a countermeasure that represents an internal sensitive state in some protected manner. This protection may include protection against trace-based attacks, as well as fault injections, in the form of redundancy.
+
+We start by defining countermeasures, which mainly need to specify their interface. It is the same as for the encryption schemes; the only difference would be in the security definitions.
+
+\begin{definition}[Countermeasure]
+A \emph{countermeasure} is a pair of algorithms $(\Enc,\Dec)$ such that, for any key $\vec{k}$,
+\begin{enumerate}
+\item $\Enc$ is randomized and may depend on $\vec{k}$, and maps an $n$-bit input to an $s$-bit output;
+\item $\Dec$ is deterministic and may depend on $\vec{k}$, and maps an $s$-bit output to an $n$-bit output or a symbol $\fuckoff$;
+\item for all $\vec{x} \in \F_2^n$, $\Pr\psquare{\Dec(\Enc(\vec{x})) = \vec{x}}=1$.
+\end{enumerate}
+For an integer $b \ge 1$, by $(\Enc^{\otimes b},\Dec^{\otimes b})$ we denote the new countermeasure consisting of parallel $b$ applications of the initial countermeasure ($\Enc$, $\Dec$). We call such countermeasures \emph{parallel}.
+% We say that the countermeasure is \emph{parallel} if there exist algorithms $\EncOne: \F_2 \to \F_2^{n/s},\DecOne: \F_2^{n/s} \to \F_2$ such that
+% $\Enc(x_1,\ldots,x_n)=(\EncOne(x_1),\EncOne(x_2),\ldots,\EncOne(x_n))$,
+% $\Dec(y_1,\ldots,y_n)=(\DecOne(y_1),\DecOne(y_2),\ldots,\DeccOne(y_n))$.
+\end{definition}
+%{will need to be careful with shuffling to include shuffling info.. (encrypted?)}
+%{Point 3 of definition doesn't work for $\fuckoff$: need to explain that encode cannot generate an input for decode that could lead to $\fuckoff$}
+%{That's the requirement, if Decode(Encode(x)) returns $\fuckoff$ it's not a valid countermeasure.}
+
+\begin{example}
+%{looks useless, maybe remove} %{Don't remove : even for me, parallel implementations were not clear at first, saying that they represent the gadgets is nice}
+Common masking schemes (ISW, SEL, etc.) define parallel countermeasures since every bit of the sensitive values is encoded/decoded independently. Code-based masking, however, encodes multiple bits at once; yet, it can still be applied to multiple blocks in parallel.
+\end{example}
+
+Usual attacks on countermeasures rely on the following assumptions, which we further strengthen to \emph{abstract away from details of a white-box implementation and the underlying cipher}. The strengthening gives the adversary more power (than may be available in a concrete cipher's case).
+
+\paragraph{Full encoding leakage (shuffled)}
+From the designer's viewpoint, it is desirable to maintain security even if full encoded information is present in the analyzed window. For example, for masking schemes, it is common to assume that all the shares of the correct selection function are contained in the window.
+Let $P$ denote the selection function being tested. Then, it is assumed that $S(\vec{x})$ contains in some positions (unknown to the adversary) a full countermeasure-encoding of $P(\vec{x})$, that is, $\Enc(P(\vec{x}))$. This assumption is necessary, since for many countermeasures, missing a linear share can lead to information-theoretically unrecoverable selection function.
+The usual source of cryptographic hardness here are the precise \emph{positions} of shares inside the window, which are placed among other, not directly related intermediate variables. These variables can be interpreted as noise-providing or amplifying IND-CPA security.
+%%{Idea: probing $n$ nodes of a given gadget's circuits corresponds to having a window that contains less or equal than $n$ elements of the gadget. So NI and SNI security can be defined using your model. t-SNI states that no local correlation attacks can break a cipher with a window of size t-1 or less.}
+%{Paragraph on the limitation of the model: it does not give the gadget's information as it is; so a non-SNI could be considered secured against correlation attacks. Explaining this, and explaining that it would be possible to expand the model to include all the nodes of a gadget, but doing so would make NI gadget equivalent in security as SNI, so we would need to include the whole implementation, so it's not interesting.}
+%{TODO}
+
+\paragraph{Control over the selection function values}
+The adversary aims to distinguish a correct selection function (e.g., corresponding to the correct guess of a part of a cipher's key) from an incorrect one. In most cases, the selection function consists of one bit (or, e.g., the Hamming weight of one byte), so they can effectively control the value of the (guessed) selection function by sampling random plaintexts and filtering out those having a wrong value. We simplify this assumption by allowing the adversary to directly control the selection function values being encoded, both in the correct and incorrect cases. 
+Essentially, this means that we set the function $P(\vec{x})$ from the above discussion to the identity: $P(\vec{x})=\vec{x}$. This simplification essentially leads us to the IND-CPA security notion, where an adversary has to distinguish encryptions of two chosen messages.
+
+\paragraph{Fault injections as decryption queries}
+Similarly to the previous idea, we will also assume that the output of the white-box implementation (as well as the fault oracle $(\vec{x},\vec{s})\mapsto(Y(R(\vec{x}),\vec{s}))$ from the local fault model) contains the unencoded internal values, i.e., the selection function. At first glance, this ruins the IND-CPA security: the adversary may trivially distinguish the two encryptions $S(\vec{m}_1)$, $S(\vec{m}_2)$ by observing the decrypted value $\vec{m}_b$ in the output of the implementation. However, we adhere to the idea of the IND-CCA oracle, which does not permit to request decryption of the challenge ciphertexts.
+We emphasize that this restriction is simply a design element of the IND-CCA game; it does not constitute any additional assumption on the adversary's capabilities. This is similar to the challenge oracle in the IND-CPA game, which is just a part of the game and is not available to the adversary during an actual white-box attack. In other words, these standard security games are designed to test the ability of an adversary to extract information from the encryption scheme, in the presence of encryption and decryption oracles.
+%{Not clear enough: We need to emphasize that giving the attacker the knowledge of the unencoded value corresponds to supposing that he is able to recover that information from the implementation outputs, which is a stronger assumption : if he can't find key info in such setting, the he cn't do it with less info in practice.} %{Explained later in the comparison between wb and sym crypt}
+
+\paragraph{Randomization of encodings}
+Most known countermeasures rely on (pseudo)randomness during the encoding phase and the computations. It is modeled as true randomness in security proofs (for example, of masking schemes), while in the white-box setting it has to be derived pseudorandomly from the input. Secure implementation of such pseudorandomness generation is a challenging open problem, which is out of the scope of this work. Here, we will allow randomized queries for two reasons. First, this capability matches well with typical attacks, where selection functions depend only on part of the input (for example, one AES plaintext byte). The adversary thus may vary the remaining part of the input to obtain randomized encodings of the same values as the target part. Second, this capability matches well with standard security notions, both from side channel world / masking schemes and from symmetric-key encryption.
+
+
+
+\medskip
+
+These discussions motivate the key concept of the paper - the \emph{haystack ciphers}.
+
+%Let $P(x)$ denote the internal sensitive state so that the leakage $S(x)$ contains at certain (unknown to the adversary) positions the encoded state $Enc(P(x))$.
+
+\newcommand{\numrand}{r}
+\begin{definition}[Haystack cipher]
+\label{def:haystack}
+Let $(\Enc,\Dec)$ be a countermeasure. Define the corresponding \emph{Haystack cipher} as the encryption scheme $(E_{\vec{k},r},D_{\vec{k},r})$ parametrized by a nonnegative integer $\numrand$ as follows:
+%\begin{enumerate}
+%\item
+$$
+E_{\vec{k},r}(\vec{p}) = \Shuf_{\vec{k}}(\Enc(\vec{p})||\$^r);
+~~~~
+D_{\vec{k},r}(\vec{c}) = \begin{bmatrix}
+    (\vec{e}||\_) \gets \Unshuf_{\vec{k}}(\vec{c}),\\
+    \text{return}~\Dec(\vec{e})
+\end{bmatrix}.
+$$
+\end{definition}
+The key concept here is the \emph{Hay randomness} $\$^r$ being statically shuffled with the output bits of the base encoding.
+
+We recall that $\Shuf_{\vec{k}}$ denotes a fixed permutation of its input bits, which is chosen uniformly at random per each secret key $\vec{k}$. We emphasize that this shuffling is \emph{static}, i.e., the permutation is independent of the input and is fixed once the secret key is fixed. This is different from dynamic shuffling (e.g., dummy shuffling), where a new permutation is generated \emph{per each input}.
+
+\begin{remark}
+As we will show, the parameter $r$ only makes sense in the CPA game. In the CCA games (when the decryption oracle is available to the adversary), the Hay randomness can be removed, thus $r$ can be set to 0 without loss of security. This precisely corresponds to the pseudo-randomness removal technique from \autoref{st:Hay-randomness-removal} of \autoref{sec:cca}.
+\end{remark}
+
+\paragraph{Correspondence between white-box implementations and haystack ciphers} Following the indistinguishability games of \autoref{subsec:SymmetricSecurity} and \autoref{fig:sym-games}, the symmetric cryptography concepts of a Haystack cipher have corresponding representations in the white-box cryptography, depicted in \autoref{tab:relation-haystack-wbc}.
+
+%\setlength{\tabcolsep}{10pt}
+\begin{table}[htbp]
+\centering
+\setlength{\tabcolsep}{0.5em}
+\caption{Correspondence between symmetric and white-box cryptography terms in the haystack model.}
+    \label{tab:relation-haystack-wbc}
+    \begin{tabular}{lll} 
+    \toprule
+        Security
+        & Symmetric-key cryptography & White-box cryptography \\ 
+    \midrule
+        \multirow{3}{*}{CPA}  & Plaintext & Selection function \\ 
+                              & Ciphertext & Trace window \\ 
+                              & Encryption query & Trace computation
+                              %Local observation
+                              \\[0.5em]
+        \multirow{2}{*}{CCA1} & Decryption query & Fault injection \\
+        & Decryption failure ($\fuckoff$) & Fault detection ($\fuckoff$) \\[0.5em]
+        %& Decryption plaintext & Ciphertext \\[0.5em]
+%
+CCA2 & Relative forgery (Malleability) & Targeted fault injection \\[0.5em]
+%
+CCA3 & Existential forgery attack & Undetected fault\\
+    \bottomrule
+    \end{tabular}
+%\vspace{-2em}
+\end{table}
+%\setlength{\tabcolsep}{6pt}
+
+A haystack cipher corresponds to the combination of the countermeasure encoding of the selection function and to the difficulty of locating the encoding shares among other computational nodes.
+%A Haystack cipher encrypts a bit and shuffles it with pseudo-random values derived from the input.
+Thus, the resulting haystack ciphertext represents a local observation in the traces.
+%containing the nodes of the shares mixed with some other unrelated nodes.
+Similarly, access to the implementation's plaintext or ciphertext represents access to the selection function.
+
+When attacking the haystack cipher in the CPA model, an attacker can query encryptions of chosen plaintexts, which represents the ability of an attacker to generate multiple traces in white-box cryptography.
+
+In the CCA models, the attacker can ask for decryption queries, corresponding to retrieving the encoded value information from a fault injection. Supposing that an attacker can retrieve the underlying value being encoded from a fault injection is a strong assumption; thus, a scheme resisting a CCA attacker ensures security even if its encoded values are leaked. This assumption models the ability of a white-box adversary to infer information about the sensitive variables from faulty ciphertexts.
+
+In the CCA2 model, the concept of a \emph{relative forgery} represents the ability of an attacker to transform a ciphertext from the encryption oracle into a new one which is valid and whose corresponding plaintext is related to the original message predictably (this security requirement is also called \emph{non-malleability}).
+In the white-box, this would correspond to performing faults on the ciphertext to end up with two different selection function values that have some desired relations. For instance, the DFA attack \cite{C:BihSha97} requires faulting a precise part of the implementation and is inefficient otherwise: the goal is to introduce a fault which modifies only one certain sensitive bit. %Also, injecting faults at the correct position gives relations and requires different ones to find a unique key candidate. AU: what ?
+
+Lastly, in the CCA3 model, it is possible to win the game if an attacker can perform an existential forgery attack, that is, creating a new ciphertext that the decryption method will consider valid. In the white-box model, this exactly corresponds to the ability of an attacker to perform a fault that will be undetected by the cipher. Clearly, this does not guarantee that any useful information can be recovered from such a fault. Thus, CCA3 security of the haystack cipher is not strictly necessary. However, such forgeries can often leak information about the ciphertext's structure (equally, the countermeasure's encoding positions), and a countermeasure designer may wish to achieve this notion. In addition, clasically, CCA3 is conceptually easier to achieve by combininng an IND-CPA-secure scheme with an integrity protection (such as MACs).
+
+
+%{Can encoding-based countermeasures resistant to correlation attacks / or composed with correlation resistant masking scheme would survive ?\cite{TCHES:CasHou24}}
+%{what?}
+
+%{OK it was unclear haha: Can Encoding-based countermeasures resistant to algebraic attacks composed with correlation-resistant masking scheme work?}
+
+%{→ The idea is to open the discussion and to include the researchers on encoding-based white-box (still an active field) to our model too.}
+
+\paragraph{Limitations} %Alex NEW
+This model is insufficient to prove an implementation's security. By design, it encompasses only local attacks and does not consider circuit analysis attacks and obfuscation countermeasures. Furthermore, we only consider the decoding function for the above-mentioned reasons, while gadgets are important for security. For instance, in \autoref{sec:ISWoDSDSoISW}, we presented a Higher-Filtering attack on the \textsc{and} gadget of the combination of countermeasures ISW then Dummy Shuffling, targeting the pseudo-randomness to nullify the non-linear component of the scheme.
+
+Respectively, in \cite{C:IshSahWag03,EC:BirUdo21}, the authors brought Non-Interference and Algebraic security, claiming that if a gadget does not respect these notions, it will be weak to DPA (therefore DCA) and LDA attacks. In our model, a gadget could be CPA secure while not respecting these notions, as only the decoding function is studied. Similarly, including the whole gadget as a Haystack cipher would not be enough to assess its security. Indeed, while one could prove that a gadget is Non-Interferent and would establish its CCA security, it would not necessarily result in a Non-Interferant and secure CCA implementation \cite{FSE:CPRR13}, as opposed to the Strong Non-Interference notion \cite{CCS:BBDFGS16}.% However, even if our model is not sufficient to assess a countermeasure's security, it is necessary, and already a hard problem.
+
+% =====================
+% =====================

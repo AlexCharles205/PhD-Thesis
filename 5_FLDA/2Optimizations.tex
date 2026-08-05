@@ -1,0 +1,126 @@
+\section{Optimizations of algebra-based algorithms}
+\label{sec:optimization}
+In this section, we propose an optimization of LDA using a parity check matrix, a new algorithm called RNR, and a general optimization of processing a large number of selection functions. These improvements significantly enhance the performances of LDA, HDDA, FLDA, and WBLPN.
+
+%In the first part of this section, we will show that we can reduce the complexity of LDA from $O(|K|\W^\omega)$ to $O(\W^\omega+|K|\W)$ using the parity check matrix of the window.% (\cf \autoref{sec:preliminaries}).
+
+%In its second part, we present the \textit{Redundant Node Removal} algorithm (RNR) that removes \textit{redundant nodes} from the traces, allowing other linear algebra-based attacks to be applied on fewer nodes while virtually increasing their window size for the same complexity.
+
+\subsection{Optimization of LDA}
+\label{subsec:LDAoptimization}
+As presented in \cite{JCEng:GPRW20}, given a window $W$ containing $\W$ elements, we try to solve $W\Vec{x}=\Vec{s}_i$ for $s_i\in\K$, which has complexity $O(|\K|\W^\omega)$, with $\omega$ the \textit{linear complexity exponent}. The authors of \cite{AC:BirUdo18} then showed how to reduce this complexity to $O(\W^\omega+|\K|\W^2)$ by using the LU-decomposition of a matrix. We will now show that we can reduce the complexity to $O(\W^\omega+|K|\W)$.
+
+We propose to compute once the parity check matrix $\texttt{PCM}$ of $W$ (\cf \autoref{subsec:MathematicalBackground}), which, once multiplied by a vector $\Vec{v}$, has the property to make the result equal to zero if and only if $\Vec{v}$ is in the column space of $W$. Indeed, the equation $W\Vec{x}=\Vec{s}$ is solvable if and only if  $\texttt{PCM}\cdot\Vec{s} = \texttt{PCM}\cdot W \cdot \Vec{x}=0$. Therefore, once we have computed the parity check matrix of the window, we multiply it by all of the \textit{selection vectors}. If the result is equal to zero, then the guess of the key part associated to this vector should be correct.
+
+Since we verify that $\texttt{PCM}\,\Vec{v}=\Vec{0}$, we can stop the verification right when we find a single one in the resulting vector. For a random vector multiplied to the $\texttt{PCM}$, we will in average have to verify the multiplication of only two ($1+1/2+1/4+...$) rows of the $\texttt{PCM}$ by $\Vec{v}$ before determining that $\Vec{v}$ is not in the column space of $W$, which is depicted in \autoref{alg:revLDA}.
+
+\begin{algorithm}[htbp]
+    \caption{Revisited Linear Decoding Analysis (LDA)}
+    \label{alg:revLDA}
+    %\small
+    \begin{algorithmic}[1]
+    \Require
+    \Statex \bull A window $W$ containing $\W$ node vectors $\in\F_2^{\W+\epsilon}$ 
+    \Statex \bull A list $\K$ of selection vectors $\in\F_2^{\W+\epsilon}$ 
+    \Ensure The selection vectors corresponding to candidate key guesses, if any
+    \State $\texttt{PCM}\gets$ the parity check matrix of $W$
+    \For{$\Vec{v}$ in $\K$}
+        \For{$i$ in $\{1\cdots\W+\epsilon\}$}
+            \If{the multiplication of the $i^{th}$ row of $\texttt{PCM}$ and $\Vec{v}$ equals one}
+                \State \textbf{break}
+            \EndIf
+        \EndFor
+        \If{all the multiplications were equal to zero}
+            \State Append $\Vec{v}$ to the output
+        \EndIf
+    \EndFor
+    \end{algorithmic}
+\end{algorithm}
+
+\paragraph{Complexity comparison} For a window with $\W$ \textit{node vectors} over $\mathcal{T}=\W+\epsilon$ traces, since computing the parity check matrix is a linear algebra operation, it costs $O(\W^\omega)$ and creates a matrix with $\mathcal{T}=\W+\epsilon$ columns. We then perform on average 2 multiplications of vectors of size $\W+\epsilon$ for each of the $|\K|$ key guesses, which represents $O(2|\K|(\W+\epsilon))=O(|\K|\W)$. We conclude that the complexity of LDA after our optimization is $O(\W^\omega+|K|\W)$.
+
+\paragraph{New complexity for HDDA} The HDDA of degree $d\geq2$ attacks begin by computing and adding to the window all the $\binom{\W}{\leq d}$ vectors resulting from the \textsc{and} operation of all combinations of $\leq d$ \textit{node vectors} of the original window. This cost is negligible compared to computing the LDA attack to the newly increased window.
+
+In the previous paragraph, we showed that LDA applied to a window size $\W$ has complexity $O(\W^\omega+|K|\W)$ with our optimization. Therefore, in the case of HDDA of a fixed degree $d$, we conclude that it dropped the cost of the attack from $O(\binom{\W}{\leq d}^\omega +|\K|\binom{\W}{\leq d}^2)=O(\W^{d\omega} +|\K|\W^{2d})$ to $O(\binom{\W}{\leq d}^\omega+|K|\binom{\W}{\leq d})=O(\W^{d\omega}+|K|\W^d)$.
+%(omitting small factors $1/(d!)$ in both cases).
+
+However, this optimization does not change the trace complexity of both attacks, therefore LDA keeps its trace complexity in $O(\W)$ and HDDA in $O(\W^d)$.
+
+
+%Since HDDA of degree $d\geq2$ increases the window by adding $\binom{\W}{\leq d}$ new elements before applying LDA, with our optimization we dropped its \textit{window complexity} from $O(|K|\binom{\W}{\leq d}^\omega)=O(|K|\left(\W^d\right)^\omega)=O(|K|\W^{\omega d})$ to $O(\W^{\omega d}+2|K|\W^d)$. Since $2|K|$ is quickly dominated by $\W^{d}$, we can conclude that the complexity is equal to $O(\W^{\omega d})$, which saves a factor $|K|$.
+
+\subsection{Redundant Nodes Removal (RNR)}
+\label{subsec:RNR}\index{Redundant Nodes Removal (RNR)}
+
+Linear algebra-based attacks (LDA, HDDA, FLDA, and WBLPN) are trying to determine if any of the linear combinations of the node vectors inside of a window corresponds to one of the $|\K|$ selection vectors. This is equivalent to verifying if one of the selection vectors is in the column space of the matrix corresponding to the window. To perform this verification, it is enough to use only the vectors from a \emph{basis} of the matrix. Therefore, to decrease the window size, we can remove the vectors that are not part of the basis.
+
+\begin{definition}
+    Given a list of node vectors $\in\F_2^\mathcal{T}$ over $\mathcal{T}$ traces and a subset of it spanning the same vector space, we say that all node vectors that are not in this basis are \textit{redundant}.
+\end{definition}
+
+Redundancy is common among the node vectors since many of them correspond to the output of a \textsc{xor} gate in the implementation. Indeed, given a \textsc{xor} gate of an implementation computing $a\oplus b=c$, there will be three node vectors $\Vec{v}_a, \Vec{v}_b$ and $\Vec{v}_c$ in the traces such that $\Vec{v}_a\oplus\Vec{v}_b=\Vec{v}_c$, and therefore one of these three vectors is redundant.
+
+We would like to remove all of these vectors, so that linear algebra-based attacks would only run on relevant vectors, increasing the effectiveness of the attack. In \autoref{subsec:RNR}, we show that for the official SEL implementation and BU implementation, we can remove more than  50\% of the nodes. Therefore, running an attack onto only the non-redundant vectors of these implementations will be twice as fast since there are only half of the elements to go through. Furthermore, if the attack is using a window size $\W$, then this window will be virtually twice as big, as half of its elements would have been irrelevant for the attack if we had kept the redundant node vectors.
+
+Ideally, to remove these redundant vectors we would like to consider all node vectors as a big matrix and keep only vectors that span the vector space, but this would be too heavy to perform. Fortunately, the nodes interacting with each other are located relatively close in the traces, and therefore we can use a sliding window method to remove a major part of the redundant node vectors. Therefore, the RNR algorithm is similar to the LDA attack, but instead of observing if one of the selection vectors is in the vector space of a given window, we simply remove all the redundant nodes of the window before sliding, which is depicted in \autoref{alg:RNR}.
+
+\begin{algorithm}[htbp]
+    \caption{Redundant Node Removal (RNR)}
+    \label{alg:RNR}
+    \begin{algorithmic}[1]
+    \Require
+    \Statex \bull A list $A$ containing $\numnodes$ node vectors
+    \Statex \bull A window size $\W$
+    \Statex \bull A sliding size $\Sl$
+    \Ensure The list NRN of Non-Redundant Nodes
+    \State NRN $\gets [0\cdots\numnodes]$, stored in reverse order to prevent sliding the whole list at each removal
+    \While{$i\in\{0\cdots\numnodes-\W\}$}
+        \State window $\gets$ the list of the $i^{th}$ to the $(i+\W)^{th}$ node vectors from $A$
+        \State $\texttt{Idx}\gets$ the indexes of the node vectors of the window that form a basis
+        \State Remove all indexes that are in NRN and not in $\texttt{Idx}$
+        \State $i\gets i+\Sl$
+    \EndWhile
+    \State\Return{NRN}
+    \end{algorithmic}
+\end{algorithm}
+%\vspace{-1em}
+
+\paragraph{Time and trace complexity} Finding the \textit{node vectors} that are linearly independent and which span the space of a matrix $\W\times(\W+\epsilon)$ is linear and therefore RNR has a time complexity in $O(\W^\omega)$, with $\omega$ being dependent on the algorithm used (\cf \autoref{subsec:MathematicalBackground}). To avoid removing nodes that are non-redundant, we should have $\epsilon$ supplementary traces. Therefore, the trace complexity of RNR is $O(\W+\epsilon)=O(\W)$.
+
+\paragraph{In-practice RNR Result}
+We ran our RNR algorithm\footnote{\label{note4}\url{https://github.com/cryptolu/whitebox-filtering}} on the traces generated by the countermeasures 
+SEL\footnote{\url{https://github.com/UzL-ITS/white-box-masking}}, BU\footnote{\label{note3}\url{https://github.com/hellman/ches2022wbc}}, Dummy Shuffling\footnoteref{note3} (three slots) and ISW\footnoteref{note3} (three linear shares) applied over a ten-round AES (respectively \cite{TCHES:SekEisLis21}, \cite{AC:BirUdo18}, \cite{EC:BirUdo21} and \cite{C:IshSahWag03}). As explained in \autoref{sec:FLDA}, the official implementation of SEL is incorrect, explaining why SEL$_{5,3}$ has fewer nodes than SEL$_{5,2}$.
+
+The computations of \autoref{tab:RNR} were done on a 12th Gen Intel(R) Core i7-1265U 1.80 GHz CPU, with 32 GB of RAM on WSL 2 running Ubuntu 22.04 on Windows 10, with SageMath 10.2 \cite{sagemath} using Python 3.11.7. The RNR implementation\footnoteref{note4} was run with different window sizes, with $\epsilon=30$ and a sliding size $\Sl=\frac{\W}{6}$. The time is given in seconds and takes into account the time required to first open the node vectors.
+
+\begingroup
+\setlength{\tabcolsep}{4.9pt}
+\begin{table}[!htbp]
+\begin{center}
+    \begin{tabular}{lrrrrrrrrrrr}
+        \multicolumn{2}{c}{} &
+        %\multicolumn{2}{c}{RNR} &
+        \multicolumn{2}{c}{$\W=100$} & \multicolumn{2}{c}{$\W=200$} & \multicolumn{2}{c}{$\W=300$} & \multicolumn{2}{c}{$\W=400$} & \multicolumn{2}{c}{$\W=500$}\\
+        %\cmidrule(lr){1-2}
+        Target & $\numnodes$ & time & del & time & del & time & del & time & del & time & del \\ 
+        \cmidrule(lr){1-2} \cmidrule(lr){3-4} \cmidrule(lr){5-6} \cmidrule(lr){7-8} \cmidrule(lr){9-10}  \cmidrule(lr){11-12}
+        Dum$_3$     & 164k  & 12s & 45\% & 13s  & 54\% & 22s  & 55\% & 25s  & 57\% & 32s  & 59\% \\ 
+        ISW$_3$     & 194k  & 13s & 50\% & 18s  & 57\% & 24s  & 60\% & 30s  & 61\% & 36s  & 61\% \\
+        BU          & 837k  & 57s & 41\% & 83s  & 45\% & 111s & 48\% & 138s & 50\% & 176s & 51\% \\ 
+        SEL$_{5,2}$ & 1204k & 75s & 43\% & 126s & 47\% & 161s & 47\% & 196s & 47\% & 240s & 47\% \\ 
+        SEL$_{5,3}$ & 1161k & 70s & 48\% & 108s & 48\% & 142s & 48\% & 182s & 48\% & 225s & 48\% \\ 
+    \end{tabular}
+    \end{center}
+    \caption{Time in seconds and percentage of node removed for RNR algorithm ran with different window sizes and different algorithms}
+    \label{tab:RNR}
+    %\vspace{-2em}
+\end{table}
+\endgroup
+
+\paragraph{Compatibility of RNR and correlation attacks} Although it is clear that RNR enhances LDA, HDDA, and WBLPN attacks, it is not clear what impact it has on the other attacks. For instance, let us suppose that this implementation is secured with the BU masking scheme such that each bit $s$ is replaced by three shares such that $s=a\oplus bc$. We know that the node vector corresponding to the share $a$ is correlated to one of the selection vectors, therefore we would like to apply DCA presented in \autoref{subsec:DCA}.
+
+However, let us suppose that we have there \textit{node} $x_1$, $x_2$, and $x_3$ in this implementation such that $x_1\oplus x_2=x_3$. If we apply RNR to these three nodes, one of them is redundant and will be removed. Therefore, we may be removing the node corresponding to the share $a$ of the BU scheme, avoiding the DCA attack from working.
+
+\paragraph{Compatibility of RNR and filtered attacks} The same problem can be observed with filtered attacks, as removing one of the nodes that corresponds to one of the shares that we would like to filter. Therefore, we do not recommend applying filtered attacks only on non-redundant nodes.
+
+However, for FLDA, FHDDA, and Higher-Order FLDA (\cf \autoref{sec:HOfiltering}) it is possible to filter all the nodes while applying the subsequent attack only on non-redundant nodes. This way, we do not benefit from the aspect of RNR that allows us to go through only a subset of the nodes, but we benefit from the virtually increased window size.

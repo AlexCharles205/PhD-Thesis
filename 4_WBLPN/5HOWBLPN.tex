@@ -1,0 +1,74 @@
+\section{Higher-Order White-Box LPN} 
+\label{sec:HOWBLPN}
+
+In this section, we present a higher-order generalization of WBLPN, which is similar to how HDDA generalizes LDA.
+
+We start by describing a higher-order White-Box Pooled Gauss. 
+Similarly to HODCA (\textit{c.f} \autoref{subsec:HODCA}) and HDDA (\textit{c.f.} \autoref{subsec:HDDA}), given a window of size $\W$, for an order $\Ord$ we increase the window by adding $\binom{\W}{\leq\Ord}$ \textsc{and} combinations of up to $\Ord$ node vectors in the window.
+This increases the algorithm's time cost as the time complexity of WBLPN is increasing exponentially with the window size (\textit{c.f.} \autoref{subsec:complexity}). However, all degree-$\Ord$ monomials of the masking scheme polynomial will be included in the window, and thus will not be considered as noise anymore. This higher-order version can be considered as a trade-off between increasing the window size and reducing the noise rate. Observing in \autoref{fig:HODCA-LPNWB} how the noise rate has a huge impact on the time cost, this solution remains realistic.
+
+We will extend the previous \autoref{def:noiserate} of the noise rate of a polynomial, to allow it to define higher-order noise rates:
+\begin{definition}
+    We denote by $\tau_\Ord$ the \textit{noise rate of order $\Ord$} of a polynomial $P \in \F_2 [x_1, \cdots, x_n]$, with: $\tau_\Ord = \mathbb{P}_{x\in\F_2^n}(\bigoplus_{m\in\mathcal M_\Ord} m(x)=1)$, with $\mathcal M_\Ord$ the set of monomials of degree strictly greater than $\Ord$ that are contained in $P$. If $\mathcal M_\Ord$ is empty, then $\tau_\Ord=0$.
+\end{definition}
+
+Since we are increasing the dimension of the LPN problem from $\W$ to $\binom{\W}{\leq\Ord}$, we should compute the probabilistic parameters $m,c,\mathcal{T}_v$ and $\A$ accordingly to this extended window size. This is reflected in \autoref{HO-WBLPN}, which we call HO-WBLPN.
+\begin{algorithm}
+    \caption{HO-WBLPN}
+    \label{HO-WBLPN}
+    \begin{algorithmic}[1]
+    \Require
+    \Statex \bull order $\Ord$
+    \Statex \bull window size $\W$
+    \Statex \bull expected maximum $\Ord$-order noise rate $\tau_\Ord$
+    \Statex \bull number of key guess possibilities $|\K|$
+    \Statex \bull number of traces used to sample $m$ for order $\Ord$
+    \Statex \bull threshold value $c$ for order $\Ord$
+    \Statex \bull number of traces used to verify a solution $\mathcal{T}_v$ for order $\Ord$
+    \Statex \bull number of attempts $\A$ to achieve chance $p_{\text{nfm}}$ of finding a solution for order $\Ord$
+    \Statex \bull $(m+\mathcal{T}_p)\times\W$ array $M$ containing the traces, with columns linearly independent
+    \Statex \bull $(m+\mathcal{T}_p)\times|\K|$ array $S$ containing their corresponding selection vectors
+    \Ensure A value of $k\in\{1,\cdots,|\K|\}$ such that the $k^{th}$ column of $S$ is a solution vector corresponding to a correct key guess if it exists.
+    \State $M_{\texttt{expa}}\gets M$
+    \For{all $\binom{\W}{\leq\Ord}$ combinations $C$ of columns of $M$}
+        \State $M_{\texttt{expa}}\gets M_{\texttt{expa}}$ $||$ the vector resulting of the AND of the columns $C$
+    \EndFor
+    \State $M_{\texttt{expa}}\gets$ the basis of the column space of $M_{\texttt{expa}}$
+    \State \Return $\textrm{WBLPN}(\text{numOfCols}(M_{\texttt{expa}}),\tau_\Ord,|\K|,m,c,\mathcal{T}_v,\A,M_{\texttt{expa}}, S)$
+    \end{algorithmic}
+\end{algorithm}
+
+It is also important for this algorithm to work to redo the step of reducing the columns of the window presented in \autoref{subsec:PGWB}, as it is likely that one of the nodes of the window is the \textsc{and} of some two nodes also contained in the window.
+
+\paragraph{Potential applications}
+The masking scheme from \autoref{sec:countermeasure} (\autoref{ex:amplify}) is quadratic, and thus has the second-order noise rate $\tau_2=0$, as it does not contain any monomial of degree greater than 2. If a noise rate of order $\Ord$ of a masking scheme polynomial is equal to zero, it is sufficient to use plain HDDA of degree $\Ord$ (\textit{c.f} \autoref{subsec:HDDA}) to break it.
+
+However, consider a hypothetical masking scheme with the polynomial \[
+\tilde{P} = x_1\oplus x_2\oplus x_3\oplus  x_4 \oplus x_5x_6 \oplus x_7x_8 \oplus x_9x_{10}x_{11}x_{12}x_{13}x_{14}x_{15}
+\]
+Since $\tilde{P}$ contains 4 linear monomials, to break this scheme, HODCA needs to be of order 4. Likewise, $\tilde{P}$ has algebraic degree equal to 7, so HDDA also needs to be of order 7 to break it, which is not practical. Finally, the noise rate of this polynomial $\tau\approx0.254$, which, as we saw in \autoref{sec:TimeComparison} would be very heavy for WBLPN for a window size $\W\geq20$. However, since $\tau_2=\frac{1}{2^7}$, the second order HO-WBLPN is very effective. This is illustrated in the left graph of \autoref{fig:HOWBLPN}, where we can observe HO-WBLPN being faster than order-4 HODCA and noise rate 0.25 WBLPN, for reasonable window sizes.
+
+Similarly, \cite{TCHES:SekEisLis21} only proved $\tau\geq\frac{1}{16}$ for their cubic scheme’s gadgets, and the second-degree noise-rate $\tau_2\geq\frac{1}{2^{12}}$. If we compare third degree HDDA, WBLPN with $\tau=\frac{1}{16}$, and second order HO-WBLPN with $\tau_2=\frac{1}{2^{12}}$ that break it, we can observe in the right graph \autoref{fig:HOWBLPN} that both LPN-based methods outperform HDDA for reasonable window sizes, while having similar time, which shows the in-practice applicability of HO-WBLPN.
+
+The used noise rates $\tau=\frac{1}{16}, \tau=\frac{1}{2^{12}}$ correspond to a hypothetical attack based on the proven bound of \cite{TCHES:SekEisLis21}. The main goal of this thought experiment is to illustrate the utility of HO-WBLPN for designers in evaluating provable security of a countermeasure.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\textwidth]{4_WBLPN/figures/ComparisonHOWBLPN.png}
+    \caption{Comparison of the average time (in seconds) of the three possible attacks on the example masking scheme polynomial $\tilde{P}$ on the left graph; and of the three possible attacks on the cubic version of SEL masking scheme. The average is taken over 20 measurements. The error bars represent the minimum and the maximum measured times.}
+    \label{fig:HOWBLPN}
+\end{figure}
+
+\paragraph{Time Complexity of HO-WBLPN}
+
+We showed previously in \autoref{subsec:complexity} that WBLPN has complexity \(
+O\left(\frac{\W^{\omega-1}}{(1-\tau)^{\W}} \cdot |\K| \cdot \frac{-\ln{(1-\tau)}}{(1/2-\tau)^2} \right)
+\),
+and we can use this estimation to determine the complexity of HO-WBLPN of order $\Ord$.
+Indeed, instead of having the first-order noise rate $\tau$, it would rather have the order-$\Ord$ noise rate $\tau_{\Ord}$ (the minimum approximation error of the masking scheme polynomial by a degree-$\Ord$ function). Likewise, for a window size $\W$, it will increase it to $\binom{\W}{\leq\Ord}=\sum_{d=0}^{\Ord}\binom{\W}{d}=O({\W}^{\Ord})$ (ignoring small $d$-dependent constants, \textit{c.f.} \autoref{prop:binom}) before applying the WBLPN algorithm.
+
+This extension of the window also costs $\binom{\W}{\leq\Ord}m=O(\W^\Ord m)$ \textsc{xor} bit-wise operations, which is dominated by the cost of performing WBLPN on this increased window.
+Therefore, we can deduce that the complexity of the HO-WBLPN of order $\Ord$ is:
+\[
+O\left(\frac{\W^{(\omega-1)\cdot\Ord}}{(1-\tau_\Ord)^{\W^\Ord}} \cdot |\K| \cdot \frac{-\ln{(1-\tau_\Ord)}}{(1/2-\tau_\Ord)^2} \right)
+\]

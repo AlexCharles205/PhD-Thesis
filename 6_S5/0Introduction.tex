@@ -1,0 +1,23 @@
+\section{Introduction}
+
+To prevent the LDA attack, Biryukov and Udovenko proposed the first nonlinear masking scheme \cite{AC:BirUdo18}, and another countermeasure called \textit{Dummy Shuffling} \cite{EC:BirUdo21}. Although these countermeasures are susceptible to the DCA attack alone, it was suggested that they can be combined with a correlation-resistant scheme, such as ISW. The combination would theoretically resist both DCA and LDA by forcing the two attacks to use higher-order/degree variants (HODCA \cite{COSADE:BRVW19}, HDDA \cite{JCEng:GPRW20}), which have an exponential cost based on their order/degree. However, they did not provide details on how such a combination should be performed or offer a security analysis of the result.
+
+Seker, Eisenbarth, and Liskiewicz \cite{TCHES:SekEisLis21} proposed a masking scheme \textit{(SEL)} of degree up to three, generalizing the quadratic scheme from \cite{AC:BirUdo18} and making it much lighter.
+%to lighten the weight and propose security proofs for an implementation resisting both attacks.
+Optimizations of higher-order/degree attacks were found \cite{TCHES:GouRivWan20,TCHES:TGCX23}, while remaining slow for high-degree instances of the SEL masking scheme. However, Charlès and Udovenko have recently shown that all instances of this scheme are vulnerable to LPN-based attacks and \textit{filtered linear decoding analysis} (FLDA) that I presented in \autoref{chap:WBLPN} and \autoref{chap:FLDA} respectively, rendering this scheme insecure on its own.
+
+\paragraph{Our contributions} The break of the SEL masking scheme by filtering attacks left no viable countermeasure against local attacks. Therefore, in this study, we extend the work of \cite{EC:BirUdo21} from EUROCRYPT 2021 by proposing the first formal study of the combinations of the two main countermeasures: the ISW masking scheme and Dummy Shuffling, and a new, more efficient scheme called S5, which, to the best of our knowledge, are the only countermeasures able to resist the non-invasive local white-box attacks in the literature to date.
+
+\begin{enumerate}[itemsep=.23em]
+    \item \textit{(ISW and Dummy Shuffling Combination)} ISW and Dummy Shuffling achieve correlation and algebraic resistances respectively. In this chapter we demonstrate that applying both countermeasures sequentially to a circuit carries both resistances and withstands state-of-the-art attacks. Furthermore, we emphasize the importance of the order of application of countermeasures, as applying ISW before Dummy Shuffling yields a different circuit structure from the reverse order, with distinct implementation sizes and security levels.
+    
+    \item \textit{(Higher-Order Filtering)} We demonstrate that performing ISW followed by Dummy Shuffling is vulnerable to a Higher-Order Filtering attack of lower complexity than expected. At the same time, the other order of application is more resistant. 
+    This contradicts the earlier belief that the combination order is not essential.
+    %This is the first time that a Higher-Order filtering attack outperforms the usual HDDA attack, which highlights the importance of considering these newly introduced attacks for the following countermeasure designs.
+    
+    \item \textit{(Semi-Shuffled Secret-Sharing Scheme)} To lower the implementation cost of Dummy Shuffling composed with ISW while having equivalent security properties, we propose \textit{S5}, a new countermeasure extending the \textsc{and} gadget of ISW by splitting the information of only one of its shares among different slots, using a structure similar to Dummy Shuffling.
+
+    \item \textit{(Benchmarks)} We also provide theoretical estimations and experimental benchmarks for the gate costs of all three combined countermeasures.
+    \item \textit{(Security proofs)} Finally, we extend the algebraic proof from \cite{EC:BirUdo21} to S5 and the two combinations of countermeasures, prove Strong Non-Interference (SNI) \cite{CCS:BBDFGS16} of the S5 gadget, and verify it up to 14 shares using the MaskVerif tool \cite{ESORICS:BBCFGS19}. Lastly, we computed and showed that the various local attacks are inefficient on an S5-protected toy-AES. 
+\end{enumerate}
+The supporting code implementing S5, security proofs and benchmarks is available at: \url{https://github.com/AlexCharles205/S5}

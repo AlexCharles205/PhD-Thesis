@@ -1,0 +1,22 @@
+\label{chap:Haystack}
+
+\subimport{}{macros.tex}
+
+\def\Draft{0}
+
+
+In white-box cryptography, the attacker has considerable capabilities, and various countermeasures and attacks have been proposed in the literature, as shown in this dissertation. However, no generic white-box countermeasure model is available, resulting in unclear security definitions and claims.
+
+In this chapter, I will present joint work with Aleksei Udovenko, which waw published at the Asiacrypt 2025 conference \cite{AC:ChaUdo25}. In this work, we propose a new white-box model, a novel representation of white-box countermeasures as symmetric-key cryptographic ciphers. We show that their \emph{chosen-plaintext (IND-CPA)} security is closely related to the resistance of the countermeasures against trace-based attacks, and similarly that their \emph{chosen-ciphertext (IND-CCA)} security is related to fault attacks in the white-box model. %This representation presents explicit and necessary security claims for white-box countermeasures to be secure against automated attacks that can be executed without human intervention. Haystack ciphers open new challenges to symmetric-key cryptanalysts.
+
+%We review the white-box literature under our model and bridge the gap between white-box and fault attacks, which are very powerful but were only partially considered in the white-box literature so far. We study known fault protections from the side-channel literature and present new fault attacks in the white-box setting, which raises the need and shapes the requirements for future secure countermeasures against fault attacks.
+
+\myminitoc
+
+%TODO : Appendix
+
+\subimport{}{0Introduction.tex}
+\subimport{}{1Local.tex}
+\subimport{}{2HaystackCPA.tex}
+\subimport{}{3HaystackCCA.tex}
+\subimport{}{4Conclusion.tex}

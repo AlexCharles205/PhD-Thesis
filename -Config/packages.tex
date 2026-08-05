@@ -1,0 +1,163 @@
+\usepackage{floatrow}
+\newfloatcommand{capbtabbox}{table}[][\FBwidth]
+
+\usepackage{minitoc}
+\newcommand\myminitoc{\minitoc\vspace{0.5cm}}
+
+\usepackage[utf8x]{inputenc}
+%\usepackage[T2A]{fontenc}
+\usepackage[main=english, french]{babel}
+%\usepackage{marvosym}
+
+\usepackage{mathpazo} % Use the Palatino font by default
+\usepackage{cite}
+
+%\usepackage[autostyle=true]{csquotes} % Required to generate language-dependent quotes in the bibliography
+
+\def\signed #1{{\leavevmode\unskip\nobreak\hfil\penalty50\hskip2em
+  \hbox{}\nobreak\hfil(#1)%
+  \parfillskip=0pt \finalhyphendemerits=0 \endgraf}}
+
+\newsavebox\mybox
+\newenvironment{aquote}[1]
+  {\savebox\mybox{#1}\begin{quote}}
+  {\signed{\usebox\mybox\footnote{\href{https://www.justice.gov/usao-nj/pr/uk-national-charged-multimillion-dollar-hack-trade-fraud-scheme}{https://www.justice.gov/usao-nj/pr/uk-national-charged-multimillion-dollar-hack-trade-fraud-scheme}}}\end{quote}}
+  
+\usepackage{multibib}
+\newcites{myconf}{Conference Proceedings}
+\newcites{myjour}{Journal Publications}
+\newcites{myeprint}{Unrefereed Publications}
+
+\usepackage{shorttoc}
+
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{amsthm}
+\newtheorem{theorem}{Theorem}[chapter]
+\newtheorem{corollary}{Corollary}[chapter]
+\newtheorem{lemma}{Lemma}[chapter]
+\newtheorem{definition}{Definition}[chapter]
+\newtheorem{proposition}{Proposition}[chapter]
+\newtheorem{observation}{Observation}[chapter]
+\newtheorem{conjecture}{Conjecture}[chapter]
+\newtheorem{question}{Question}[chapter]
+
+\usepackage{extarrows}  % more arrows under text / over text, xlongarrow 
+
+\newtheoremstyle{remark}% name
+  {\topsep}% space above
+  {\topsep}% space below
+  {}% body font
+  {}% indent amount
+  {\itshape}% theorem head font
+  {.}% punctuation after theorem head
+  {.5em}% space after theorem head
+  {\thmname{#1}\thmnumber{ #2}\thmnote{ (#3)}}% theorem head spec
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+\newtheoremstyle{example}% name
+  {\topsep}% space above
+  {\topsep}% space below
+  {}% body font
+  {}% indent amount
+  {\itshape}% theorem head font
+  {.}% punctuation after theorem head
+  {.5em}% space after theorem head
+  {\thmname{#1}\thmnumber{ #2}\thmnote{ (#3)}}% theorem head spec
+\theoremstyle{example}
+\newtheorem{example}{Example}
+
+\usepackage{mathtools}
+\usepackage{bbm} % for \mathbbm{1}
+\usepackage{physics} % for \abs
+
+\usepackage{stmaryrd}
+
+\usepackage[chapter]{algorithm}
+\usepackage{algorithmicx}
+\usepackage[noend]{algpseudocode}
+
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{pifont}
+\usepackage{multirow}
+\usepackage{subcaption}
+\usepackage{booktabs}
+%\usepackage{siunitx}
+\usepackage{comment}
+\usepackage{ifthen}
+
+\usepackage{rotating} % landscape
+
+\usepackage{xspace} % text macros without {}
+
+
+\usepackage{tikz}
+\usetikzlibrary{arrows}
+\usetikzlibrary{patterns}
+\usetikzlibrary{shapes}
+\usetikzlibrary{shadows}
+\usetikzlibrary{calc}
+\usetikzlibrary{shapes.gates.logic.US}
+\tikzstyle{fun}=[draw,thick,fill=white]
+\tikzstyle{fork}=[shape=circle,inner sep=0pt,minimum size=1pt,fill=black]
+\tikzstyle{op}=[inner sep=2pt]
+\usetikzlibrary{matrix,decorations.pathreplacing, calc, positioning}
+
+\usepackage{import}
+\usepackage{todonotes}
+% \maxdeadcycles=200 % this number limits todonotes... hacky
+
+
+\renewcommand{\algorithmicrequire}{\textbf{Input:}}
+\renewcommand{\algorithmicensure}{\textbf{Output:}}
+
+\algdef{SE}[SUBALG]{Indent}{EndIndent}{}{\algorithmicend\ }%
+\algtext*{Indent}
+\algtext*{EndIndent}
+
+\captionsetup{width=.8\textwidth}
+
+\setcounter{MaxMatrixCols}{20} % increase matrix size
+
+\usepackage[final]{pdfpages}
+
+%Intro
+\usepackage{geometry}
+\usepackage{pdflscape}
+\usepackage{delarray}
+\usepackage{imakeidx}
+\makeindex
+
+%FLDA
+\usepackage{enumitem}
+\usepackage{placeins}
+\usepackage{pst-node}
+%\usepackage{auto-pst-pdf}
+\usepackage{ragged2e} 
+\usepackage{pgfplots}
+\usepackage{csvsimple}
+
+%S5
+\usepackage{amsfonts}
+%\usepackage{lmodern} 
+\usepackage{diagbox}
+\usepackage{slashbox}
+\usepackage{arydshln}
+\usepackage{afterpage}
+\usepackage{xifthen}
+\usepackage{orcidlink}
+\usepackage{array}
+
+%Haystack
+\usepackage{subcaption}
+\usepackage{textcomp}
+
+\newcommand*{\exampleautorefname}{example}
+\newcommand*{\remarkautorefname}{remark}
+\providecommand*{\lemmaautorefname}{Lemma}
+
+\newcommand{\definitionautorefname}{Definition}
+\newcommand{\propositionautorefname}{Proposition}

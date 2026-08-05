@@ -1,0 +1,51 @@
+\newcommand\bigO{O}
+
+\newcommand*\concat{\mathbin{\|}}
+\renewcommand\F{\mathbb{F}}
+\newcommand\Z{\mathbb{Z}}
+\newcommand\Fun{\mathcal{F}}
+\renewcommand\N{\mathbb{N}}
+\newcommand\numnodes{N}
+\renewcommand\W{\mathcal{W}}
+\renewcommand\K{\mathcal{K}}
+\newcommand\E{\mathcal{E}}
+\newcommand\D{\mathcal{D}}
+\renewcommand\A{\mathcal{A}}
+\newcommand\Sl{\mathcal{S}}
+\newcommand\Ord{\mathcal{O}}
+\newcommand\Piv{\mathcal{P}}
+\renewcommand\C{\mathcal{C}}
+\newcommand*{\horzbar}{\rule[.5ex]{2.5ex}{0.5pt}}
+\newcommand\cf{\textit{c.f. }}
+\newcommand\eg{\textit{e.g. }}
+\newcommand\al{\textit{et al. }}
+\newcommand\AS[2][$\tau$]{#1-error-#2-AS}
+\newcommand{\bull}{{\footnotesize$\bullet$}\xspace}
+\newcommand{\suchthat}{\;\ifnum\currentgrouptype=16 \middle\fi|\;}
+\newcommand{\inverse}{^{\text{-}1}}
+
+
+\newcommand\miniparagraph[1]{\textbf{#1}~~}
+\renewcommand\paragraph[1]{\medskip\textbf{#1}~~}
+
+\newcommand{\NeedAutoRef}[1]{\if\Draft1{\color{purple}#1}\fi}
+\newcommand{\NeedRef}[1]{\if\Draft1{\color{purple}#1}\fi}
+
+\newcommand\lin{\mathrm{lin}}
+
+\renewcommand{\pround}[1]{\left({#1}\right)}
+\renewcommand{\psquare}[1]{\left[{#1}\right]}
+
+\newcommand{\Enc}{\mathrm{Encode}}
+\newcommand{\Dec}{\mathrm{Decode}}
+
+\newcommand{\Shuf}{\mathrm{Shuffle}}
+\newcommand{\Flags}{\mathrm{Flags}}
+\newcommand{\Unshuf}{\mathrm{Shuffle}^{-1}}
+\newcommand\fuckoff{\bot}
+
+\makeatletter
+\newcommand\footnoteref[1]{\protected@xdef\@thefnmark{\ref{#1}}\@footnotemark}
+\makeatother
+
+\algdef{SE}[DOWHILE]{Do}{doWhile}{\algorithmicdo}[1]{\algorithmicwhile\ #1}

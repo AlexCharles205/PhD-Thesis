@@ -1,0 +1,51 @@
+\section{Countermeasures against White-box LPN}
+\label{sec:countermeasure}
+
+Two main directions of securing implementations against WBLPN are increasing the window size required for the attack and the error rate of the protections, since the complexity is proportional to $(1-\tau)^{-\W}=2^{-\W\cdot\log(1-\tau)}$: it is exponential in the window size and in $-\log(1-\tau)$. Bringing $\tau$ closer to $1/2$ brings this complexity factor closer to $2^{\W}$.
+
+From the designer's perspective, enforcing a large window size in attacks is a challenging problem, and can partly be achieved by code/circuit obfuscation techniques, dummy operations, randomization of gadgets, etc., as well as using linear masking of high orders. This direction is out of the scope of this work.
+
+Designing nonlinear countermeasures is a difficult problem as well, and so far there are only a few studied candidates \cite{AC:BirUdo18,TCHES:SekEisLis21,EC:BirUdo21}. As our work shows, the resistance of the SEL-masking to WBLPN decreases with the growth of the scheme's degree. Therefore, dummy shuffling is the only current potential candidate for a high-degree countermeasure resisting WBLPN, as discussed in the previous section. However, we also propose a general technique for raising the noise rate of a masking scheme.
+
+\subsection{Amplifying noise rate of a masking scheme}
+In \cite{AC:BirUdo18}, it was suggested to use a combination of nonlinear and linear masking schemes. However, the composition details were partially discussed only later in \cite{TCHES:GouRivWan20}. We will now observe that the composition order affects crucially the resistance to the WBLPN attack.
+
+\paragraph{Nonlinear-then-linear composition}
+The first option is to apply linear masking on top of a nonlinear masking scheme. Since the linear shares can be recombined by the WBLPN attack, the original nodes of the nonlinear masking scheme's gadgets are accessible. Therefore, this composition order preserves the masking scheme polynomial's noise rate $\tau$.
+
+\paragraph{Linear-then-nonlinear composition}
+In this option, the implementation is first protected by linear masking, with nonlinear masking applied on top of it. Assuming each circuit's gate is protected by independent shares, we can show that the noise rate of the nonlinear masking scheme can be amplified.
+
+\begin{proposition}
+\label{prop:amplify-noise}
+Let $P \in \F_2[x_1, \ldots, x_n]$ be a masking scheme polynomial with noise rate $\tau$. For an integer $t\ge 1$, define the masking scheme polynomial $P_t \in \F_2[x_1, \ldots, x_{tn}]$ by \[
+P_t =
+P(x_1,\ldots,x_t)\oplus P(x_{t+1},\ldots,x_{2t})\oplus\ldots
+P(x_{tn-t+1},\ldots,x_{tn})
+\]
+Then, the noise rate $\tau_t$ of $P_t$ is given by \(
+\tau_t
+= \frac{1}{2}\left(1 - (1-2\tau)^t\right).
+\)
+\end{proposition}
+\begin{proof}
+Since $P_t$ consists of the addition of $t$ polynomials of independent sets of variables, the best linear approximation of $P_t$ is composed of the best linear approximation of each application of $P$.
+Thus, the noise rate can be computed using Matsui's piling-up lemma \cite{EC:Matsui93} (note that the bias is equal to $1/2-\tau$).
+\end{proof}
+
+\begin{example}
+\label{ex:amplify}
+Let us consider the application of the BU-masking scheme $P_{1,2}$ on top of the ISW linear masking $P_{t,0}$. That is, an original intermediate value $s$ is shared as $s = x_1 \oplus \ldots \oplus x_t$, which is then shared as \[
+s = (x_{1,1} \oplus x_{1,2}x_{1,3}) \oplus (x_{2,1} \oplus x_{2,2}x_{2,3}) \oplus \cdots \oplus (x_{t,1} \oplus x_{t,2}x_{t,3})
+\]
+By using $\tau=1/4$ (for $P_{1,2}$) in the proposition, we obtain that the resulting masking scheme polynomial has the noise rate $\tau_t=\frac{1}{2} - \frac{1}{2^{t+1}}$, which gets exponentially close to $1/2$ with increasing $t$.
+This countermeasure already reaches the noise rate $\tau=0.4375$ for $P_{1,2}$ applied to only 3 linear shares with $P_{3,0}$. Observing in \autoref{fig:HODCA-LPNWB} that WBLPN cannot be performed in practice for a noise rate $\tau=1/4$ and window size $\W=20$, we can infer that WBLPN would also not be doable in practical time for such noise rate and for a window size that would ensure catching all $9$ shares of this masking scheme at once in a practical context.
+\end{example}
+
+\begin{remark}
+\autoref{prop:amplify-noise} only proves the noise rate of the masking scheme polynomial, not of the gadgets or their compositions. Designing masking schemes with high-error full algebraic security is yet an open problem.
+\end{remark}
+
+\begin{remark}
+Unfortunately, this approach does not work for dummy shuffling, since the assumption of \autoref{prop:amplify-noise} does not hold: the nonlinear shares of each of the linear shares are not independent: inside each slot, they are either all correct, or random. Therefore, the noise rate stays the same.
+\end{remark}

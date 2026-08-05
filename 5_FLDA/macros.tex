@@ -1,0 +1,40 @@
+\pgfkeys{/pgf/number format/.cd,fixed,precision=3}
+\pgfplotsset{
+    compat=1.3, 
+    every axis/.append style={scale only axis, axis on top,
+    height=4.25cm, width=4.5cm
+    }
+}
+
+\newcommand\bigO{O}
+
+\newcommand*\concat{\mathbin{\|}}
+\renewcommand\F{\mathbb{F}}
+\renewcommand\N{\mathbb{N}}
+\newcommand\numnodes{\mathcal{N}}
+\renewcommand\W{\mathcal{W}}
+\renewcommand\K{\mathcal{K}}
+\renewcommand\A{\mathcal{A}}
+\newcommand\Sl{\mathcal{S}}
+\newcommand\Ord{\mathcal{O}}
+\newcommand\Piv{\mathcal{P}}
+\renewcommand\C{\mathcal{C}}
+\newcommand*{\horzbar}{\rule[.5ex]{2.5ex}{0.5pt}}
+\newcommand\cf{\textit{c.f. }}
+\newcommand\eg{\textit{e.g. }}
+\newcommand\al{\textit{et al. }}
+\newcommand{\bull}{{\footnotesize$\bullet$}\xspace}
+
+\newcommand\miniparagraph[1]{\textbf{#1}~~}
+\renewcommand\paragraph[1]{\medskip\textbf{#1}~~}
+
+\newcommand{\NeedAutoRef}[1]{{\color{purple}#1}}
+\newcommand{\NeedRef}[1]{{\color{purple}#1}}
+
+\newcommand\lin{\mathrm{lin}}
+
+\makeatletter
+\newcommand\footnoteref[1]{\protected@xdef\@thefnmark{\ref{#1}}\@footnotemark}
+\makeatother
+
+\algdef{SE}[DOWHILE]{Do}{doWhile}{\algorithmicdo}[1]{\algorithmicwhile\ #1}

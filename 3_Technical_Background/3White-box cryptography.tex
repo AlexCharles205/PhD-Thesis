@@ -1,0 +1,357 @@
+\section{The white-box cryptography model}
+\label{sec:WhiteboxCryptographyModel}
+
+In this section, I will present the concepts of white-box cryptography on which the local attacks introduced by \cite{BH:SMH15,CHES:BHMT16} and their associated countermeasures are based.
+
+\subsection{Circuit}
+\label{subsec:Circuit}
+\index{Circuit}
+In white-box cryptography, the attacker has full access to the implementation of a cryptographic primitive and its environment. Therefore, we consider the implementation to be \textit{stateless}, meaning that its computations do not depend on the previous state, as an attacker can run the implementation in an environment they can set identically at each instantiation. Thus, the implementation output is deterministic, meaning that a given input always leads to the same intermediate values in the computation and the same output.
+
+Every stateless implementation can be expressed using only \textsc{xor} and \textsc{and} gates, as the set $\{$\textsc{ }, \textsc{and}$\}$ constitutes a functionally complete set; for example, \textit{e.g.} that every truth table can be expressed using these two operators. Therefore, we consider every white-box implementation as a circuit of \textsc{and} and \textsc{xor} gates. Since it is stateless, we can represent this circuit as a directed acyclic graph, with every node as a bit gate. Because of the graph representation, these bitwise gates are called \textit{nodes}.
+
+\begin{definition}
+    We denote the number of nodes of a circuit by $\mathcal{N}$\index{Node}.
+\end{definition}
+
+\paragraph{External encoding}\index{External encoding} In this work, following Kerckhoff' principle, we consider that the input and output of the white-box implementation are known and the same as the underlying studied cryptographic primitive, meaning that we will not consider implementations that have their security based on external encodings, as explained in \autoref{sec:IntroWhiteBox}. This supposition defeats the concept of white-box security regarding a fully known scheme, and with it, most of its practical use cases. 
+
+\iffalse
+
+\begin{definition}
+For an implementation $C: \field{\lx}\to\field{\ly}$, the set $\FUNCSD{d}(C)$ denotes all functions obtained by combining intermediate functions computed in $C$ with a function of degree at most $d$. Elements of this set are Boolean functions $f$ mapping $\field{\lx}$ to $\field{}$.
+\end{definition}
+
+\begin{definition}[Scheme \cite{EC:BirUdo21}]
+	\label{def:scheme}
+	Let $F : \field{\lx} \to \field{\ly}$ be a function. A \emph{scheme $\scheme$ computing $F$} consists of
+	\begin{enumerate}
+		\item an \emph{encoding function} $\Encode(x,\rE): \field{\lx}\times\field{\RE} \to \field{\lxx}$;
+		\item an \emph{implementation} $\Compute(x',\rC): \field{\lxx}\times\field{\RC} \to \field{\lyy}$;
+		\item a \emph{decoding function} $\Decode(y'): \field{\lyy} \to \field{\ly}$. 
+	\end{enumerate}
+%	It is required that for all $\rE\in\field{\RE},\rC\in\field{\RC}$
+% $$\Decode(\Compute(\Encode(x, \rE), \rC)) = F(x).$$
+\end{definition}
+
+% \begin{definition}[Scheme noise \cite{EC:BirUdo21}]
+% Let $S$ be a scheme and $d\geq1$ be an integer. Let $\tau$ be the minimum error among all non-trivial functions from $\Fun^{(d)}(\Compute)$ composed with $\Encode$ for any \textit{fixed} $x=\Tilde{x}\in\F^n_2$:
+% \[
+%     \tau:=min\left\{err\left(f(\Encode(\Tilde{x},\cdot),\cdot)\right) \suchthat f(x,r_c)\in\Fun^{(d)}(\Compute)\{0,1\},\Tilde{x}\in\F^n_2\right\}
+% \]
+% \end{definition}
+\begin{definition}[\errAS{\err}{d} scheme \cite{EC:BirUdo21}]
+Let $\scheme$ be a scheme and let $d \ge 1$ be an integer. Let $\err$ be the minimum error among all non-trivial functions from $\FUNCSD{d}(\Compute)$ composed with $\Encode=\Encode(x,\rE)$ for any \emph{fixed} $x = \tilde{x} \in \field{n}$:
+	\[
+	\err = \min \pset{
+		\errf{
+			\phantom{\big\vert}
+			f(\Encode(\tilde{x}, \cdot), \cdot)
+			\phantom{\big\vert}
+		}~\Bigl\vert~
+		f(x, \rC) \in \FUNCSD{d}(\Compute)\notconst,~~
+		\tilde{x}\in\field{\lx}
+	},
+	\]
+	where the error is computed over $\rE,\rC$.
+	If $\err > 0$, the scheme $\scheme$ is said to be  \emph{degree-$d$ algebraically secure with error $\err$ (\errAS{\err}{d})}.
+\end{definition}
+
+\fi
+
+\subsection{Trace generation}
+\label{subsec:Traces}\index{Trace}
+In physical cryptography, also known as the grey-box model, a \textit{trace} refers to the side-channel information leaked during the encryption of a plaintext. Meanwhile, since we have full access to the circuit in the white-box setting, the attacker can recover complete information during the encryption of a plaintext, as they can observe the output bit value of each node during the encryption process. The triplet \{Plaintext, Node values, Ciphertext\} is called a \textit{trace}. Since the implementation is stateless and since the attacker has complete control over it, their only limitation is the time and space to generate and store traces.
+
+\begin{definition}
+    We denote the number of generated traces by $\mathcal{T}$.
+\end{definition}
+
+%in the white-box setting, we have full access to the circuit of the implementation, and more precisely to every of its constituting bit gates, so we can record every bit value computed by every bitwise gate to generate traces over different inputs.
+
+Since the node positions are constant, over $\mathcal{T}$ plaintexts, a \textit{node} will take $\mathcal{T}$ different values in $\{0,1\}$, which gives a vector of dimension $\mathcal{T}$ over $\F_2$, called \textit{node vector}\index{Node vector}. We can arrange all of the $\mathcal{N}$ node vectors $v_i \in \F_2^\mathcal{T}$, $i\in(1,\cdots,\mathcal{N})$ in a $\mathcal{T}\times \mathcal{N}$ matrix over $\F_2$ as follows:
+$$
+\bordermatrix{
+                         & \text{node}~ 1 & \text{node}~ 2 & \cdots & \text{node}~ \mathcal{N} \cr
+    \text{trace}~ 1      & v_{1,1}        & v_{1,2}        & \cdots & v_{1,\mathcal{N}}        \cr
+    \text{trace}~ 2      & v_{2,1}        & v_{2,2}        & \cdots & v_{2,\mathcal{N}}        \cr
+    \hspace{1.3em}\vdots & \vdots         & \vdots         & \vdots & \vdots                   \cr
+    \text{trace}~ \mathcal{T}      & v_{\mathcal{T},1}        & v_{\mathcal{T},2}        & \cdots & v_{\mathcal{T},\mathcal{N}}        \cr
+            }
+$$
+
+In practice, one can convert a white-box implementation into a bitwise form and generate traces from the resulting circuit using automated tools, such as CircKit\footnote{\url{https://github.com/hellman/circkit}}. A tutorial on how to mount in practice the basic state-of-the-art white-box attacks and countermeasures can be found in Dr. Aleksei Udovenko's GitHub directory\footnote{\url{https://github.com/hellman/wboxkit/tree/main/tutorials}}. Other debugging tools can be found in \cite{teuwen2025tools}.
+
+
+\subsection{Selection function}
+\label{subsec:SelectionFunction}
+
+To determine the secret key hidden within a white-box implementation, the attacks require a \textit{selection function}\index{Selection function}. This function has the same input as the studied implementation, is parameterized by a small portion of the secret key, and typically outputs an intermediate value used in the reference unprotected implementation. For each of the different possible values of that portion of the key, we will try, using an attack, to distinguish the correctly guessed portion of the key from the wrong ones.
+
+\begin{definition}
+    We will denote the set of all portions of the key and their different possible values by the \textit{key space}\index{Key space} $\K$ containing $|\K|$ elements.
+\end{definition}
+
+In this work, all attacks will be mounted on the AES briefly presented in \autoref{subsec:AES}, as it is a well-studied algorithm in the white-box setting, but are not limited to that primitive. If one wants to attack a different one, they need to create or use another appropriate selection function, which has no impact on the presented attacks and countermeasures.
+
+Following \cite{add:DR98,add:DR02}, we will consider the first output bit of an S-box of the first round as the selection function of the AES. For each of the 16 bytes of the AES key, we will have to go through every one of the $2^8=256$ byte values. Therefore, in the case of the AES, at the very least, $|\K|= 16\cdot 256$. This set can be expanded to increase coverage by considering all output bits of the S-box and/or their linear combinations.
+
+If we denote the list of plaintexts by $P$ with $P_i$ being the plaintext used to create the $i^{th}$ trace, and the selection function applied to a plaintext $P_i$ for a key guess $k\in\K$ by $F_{k}(P_i)$; then for $\mathcal{T}$ traces and the set $\K$ of all key guesses, we can express it as a matrix :
+$$
+\bordermatrix{
+                          & \text{key guess} \; 1  & \text{key guess} \; 2 & \cdots & \text{key guess} \; |\K| \cr
+    \text{trace} \; 1     & F_1(P_1)               & F_2(P_1)              & \ldots & F_{|\K|}(P_1)            \cr
+    \text{trace} \; 2     & F_1(P_2)               & F_2(P_2)              & \ldots & F_{|\K|}(P_2)            \cr
+    \;\;\;\;\;     \vdots & \vdots                 & \vdots                & \vdots & \vdots                   \cr
+    \text{trace} \; T     & F_1(P_\mathcal{T})               & F_2(P_\mathcal{T})              & \ldots & F_{|\K|}(P_\mathcal{T})            \cr
+            }
+$$
+
+For each key guess $k\in\mathcal{K}$, we denote the vector in $\F_2^\mathcal{T}$ by \textit{selection vector}\index{Selection vector}.
+
+\subsection{Exact matching attack}
+\label{subsec:ExactMatchingAttack}\index{Exact matching attack}
+%Trace and Selefunc matrix
+Let us suppose that we have access to a circuit of an unprotected AES. One can generate $\mathcal{T}$ traces of the circuit, and compute their corresponding selection function, to end up with a matrix with all the node and selection vectors:
+\[
+    \begin{array}({@{}ccccc|ccccc@{}})
+        v_{1,1} & \cdots & v_{1,i} & \cdots & v_{1,\mathcal{N}} & F_1(P_1) & \cdots & F_j(P_1)  & \ldots & F_{|\mathcal{K}|}(P_1) \\
+        v_{2,1} & \cdots & v_{2,i} & \cdots & v_{2,\mathcal{N}} & F_1(P_2) & \cdots & F_j(P_2)  & \ldots & F_{|\mathcal{K}|}(P_2) \\
+        \vdots  & \cdots & \vdots  & \cdots & \vdots            & \vdots   & \cdots & \vdots    & \vdots & \vdots                 \\
+        v_{\mathcal{T},1} & \cdots & v_{\mathcal{T},i} & \cdots & v_{\mathcal{T},\mathcal{N}} & F_1(P_\mathcal{T}) & \cdots & F_j(P_\mathcal{T})  & \ldots & F_{|\mathcal{K}|}(P_\mathcal{T}) \\
+    \end{array}\
+\]
+
+Since the selection function corresponds to a computation of a bit of the cipher, such as the first output bit of an S-box of the first round for the AES, there exists a node that exactly corresponds to that somewhere in the circuit. Therefore, we know that there exist indexes $i$ and $j$ with $0\leq i\leq\mathcal{N}$ and $0\leq j\leq |\mathcal{K|}$ such that the $i^{th}$ node vector will perfectly match the $j^{th}$ selection vector.
+
+The presented exact matching attack \cite{AC:BirUdo18} involves generating $\mathcal{T}$ traces of a given circuit and then examining all the node vectors to determine if they perfectly match one of the selection vectors. If so, with probability $1-1/2^\mathcal{T}$, the key part corresponding to the selection vector is the correct one. An implementation of it is available in the wboxkit repository\footnote{\url{https://github.com/hellman/wboxkit}}. While this attack has an excellent time complexity ($O(\mathcal{N}\cdot|\mathcal{K}|)$), it is inefficient against protected implementations, as their objective is to make every node vector as seemingly unrelated to its original value as possible.
+
+\subsection{Local countermeasures}
+\label{subsec:Countermeasures}\index{Local countermeasures}
+
+To avoid trace-based attacks such as the exact matching attack presented in the previous \autoref{subsec:ExactMatchingAttack}, the circuit needs to be modified such that the traces an attacker can leak from it are as unrelated as possible to the base unprotected circuit.
+More generally, in \cite{AC:BirUdo18}, the authors gave two main components of a white-box countermeasure that all attacks need to thwart:
+\begin{itemize}
+    \item (\textit{Value Hiding}) Protection against generic passive attacks that do not rely on the analysis of the circuit.\index{Value hiding}
+    \item (\textit{Structure Hiding}) Protection against circuit analysis and fault injections.\index{Structure hiding}
+\end{itemize}
+The first corresponds to techniques that protect the bit gate information of the original circuit and prevent attacks based on traces that do not require human analysis of the implementation, which is the focus of this work. Structure hiding corresponds to all obfuscation techniques that make the understanding of an implementation for an attacker as tedious as possible, which are out of the scope of this paper. However, some algorithms designed to thwart the value hiding layer can also break other obfuscation techniques, such as byte/nibble encodings \cite{ACNS:ABMT18,TCHES:RivWan19}.
+
+The concept of such a local countermeasure is to transform every bit variable into \textit{shares}, bit variables sharing the original information. A masking scheme encodes a group of $t$ variables into $s$ \textit{shares} using an \textit{encoding function}, such that the corresponding \textit{decoding function} applied to these $s$ variables retrieves the original bit variable $x$. Each of these $s$ shares carries partial information about $x$, forcing an attacker to retrieve and analyze multiple shares to obtain the complete information about $x$.
+
+\begin{definition}
+    \label{def:EncodingDecodingFunction}
+    Let $\F_q$ be the finite field of $q$ elements. Let $\mathcal{E}:\F_q^t\rightarrow\F_q^s$ and $\mathcal{D}:\F_q^s\rightarrow\F_q^t$ such that $\mathcal{D}\circ\mathcal{E}=\mathcal{E}\circ\mathcal{D}=Id$ be two functions.
+    \begin{itemize}
+        \item We denote the function $\mathcal{E}$ that transforms a group of $t$ bits into $s>t$ shares by the encoding function.
+        \item We denote the function $\mathcal{D}$ that transforms $s$ shares into a group of $t<s$ bits by the decoding function.
+    \end{itemize}
+\end{definition}
+
+Even though the definition is given for a field of $q$ elements and for groups of $t$ bit variables, most of the white-box literature (\cf\autoref{sec:AttacksAndCountermeasures}) focuses on the finite field $\F_2$ with single bit variables ($t=1$).
+
+\medskip
+
+To perform a bitwise gate without having to decode the $s$ input shares (of each input) and thus leaking information on $x$, the gates are replaced by \textit{gadgets}, performing operations without leaking information and outputting the shares of the resulting variable. For instance, instead of having \textsc{xor}$(x,y)=z=x\oplus y$, we would have the shares $(x_1,\cdots,x_s)$ and $(y_1,\cdots,y_s)$ as input such that $\text{Decode}(x_1,\cdots,x_s)=x$ and $\text{Decode}(y_1,\cdots,y_s)=y$, and we would replace the \textsc{xor} by its gadget $\text{Gadget}\textsc{xor}((x_1,\cdots,x_s),(y_1,\cdots,y_s))=(z_1,\cdots,z_s)$ satisfying $\text{Decode}((z_1,\cdots,z_s))=z=x\oplus y$.
+
+%In the next subsections, we show that the decoding function often \textsc{xor}s shares together to resist correlation attacks, and can perform other methods to resist algebraic attacks, which leads to the following definition:
+
+\begin{definition}
+\label{def:linearpart}
+    Let $\mathcal{D}:\F_2^s\mapsto\F_2$ be a decoding function of a masking scheme $\mathcal{M}$ and $x$ a bit variable represented by $s$ shares. $\mathcal{D}$ can be expressed as $\mathcal{D}(x)=L(x_1,\cdots,x_a)\oplus N(x_{a+1},\cdots,x_s)$, with linear $L:\F_2^a\to\F_2$, $a\leq s$, and nonlinear $N:\F_2^{s-a}\to\F_2$.
+    We call $L$ the \textit{linear part} of $\mathcal{M}$ and $N$ the \textit{nonlinear part} of $\mathcal{M}$.\index{Linear part}\index{Non-linear part}
+\end{definition}
+
+\begin{example}
+    The BU masking scheme (\cf\autoref{subsec:BU}) has a decoding function $\mathcal{D}(x_1,x_2,x_3)=x_1\oplus x_2\cdot x_3$. The linear part of BU is $L(x_1,x_2,x_3)=x_1$, and its nonlinear part is $N(x_1,x_2,x_3)=x_2\cdot x_3$.
+\end{example}
+
+\begin{example}
+    The ISW$_\ell$ masking scheme (\cf\autoref{subsec:ISW}) has decoding function $\mathcal{D}(x_1,\cdots,x_\ell)=x_1\oplus\cdots\oplus x_\ell$. The linear part of ISW$_\ell$ is $\mathcal{D}$ entirely, and it has no nonlinear part.
+\end{example}
+
+\begin{definition}
+    %The \textit{noise rate} of a masking scheme $\tau$ is the probability that its nonlinear part equals one.
+    Let $\mathcal{D}:\F_2^s\mapsto\F_2$ be the decoding function of a masking scheme with $s$ shares, and let $\mathcal{L}$ be the set of linear functions mapping $\F_2^s$ to $\F_2$. The \textit{noise rate} of the masking scheme is given by:\index{Noise rate}
+    \[\tau=\min_{f\in\mathcal{L}}\left(\frac{\sum_{x\in\F_2^s}[\mathcal{D}(x)\oplus f(x)]}{2^s}\right),\]
+where the sum in the numerator is over the integers.% It only depends on the nonlinear part $N$.
+\label{def:noiserate}
+\end{definition}
+
+Let us prove the noise of the BU masking scheme that will be presented in \autoref{subsec:BU} as an example :
+
+\begin{theorem}
+    The noise rate of the BU masking scheme that has the decoding function $\mathcal{D}(x_1,x_2,x_3)=x_1\oplus x_2\cdot x_3$ is $\tau=\frac{1}{4}$.
+\end{theorem}
+
+\begin{proof}
+    The set of linear functions for the BU masking scheme is a \textsc{xor} combination of $x_1$, $x_2$, and $x_3$. Let us exhaust them: first, the linear function $f(x_1,x_2,x_3)\mapsto x_1$ matches the output of $\mathcal{D}(x_1,x_2,x_3)$ $3/4$ of the time. Similarly, the linear functions $f(x_1,x_2,x_3)\mapsto x_1+x_2$ and $f(x_1,x_2,x_3)\mapsto x_1+x_3$ also match the output of $\mathcal{D}(x_1,x_2,x_3)$ $3/4$ of the time. $f(x_1,x_2,x_3)\mapsto x_2$ and $f(x_1,x_2,x_3)\mapsto x_3$ match it $1/2$ of the time, and $f(x_1,x_2,x_3)\mapsto x_1+x_2+x_3$ and finally $f(x_1,x_2,x_3)\mapsto x_2+x_3$ $1/4$ of the time. Therefore, the lowest value of these probabilities is $1/4$, which is also the noise rate of the BU masking scheme.
+\end{proof}
+
+\paragraph{Randomness of an implementation}\index{Randomness}\index{Pseudo randomness} As we will see in more detail in \autoref{sec:AttacksAndCountermeasures}, a countermeasure needs fresh randomness to ensure security. However, as stated previously, a white-box implementation is stateless and, therefore, deterministic; thus, it is impossible to generate truly random bits by taking different values for the same input. In the white-box model, we only have access to pseudo-randomness, \textit{e.g.}, bits that we derive from the input in a random-looking manner. In the GitHub repository implementing most of the state-of-the-art countermeasures wboxkit\footnote{\url{https://github.com/hellman/wboxkit}}, the pseudo-random generator is a non-linear feedback shift register (NLFSR). However, generating good and secure pseudo-random values is an open question in white-box cryptography, which falls outside the scope of this work. Furthermore, we will show in \autoref{chap:Haystack} that fault attacks allow removing the randomness of a countermeasure.
+
+\begin{definition}
+    We denote the randomness by the $\$$ symbol. A bit variable $x$ getting a random bit value is denoted by $x\gets\$$.
+\end{definition}
+
+\subsection{Local passive attacks}
+\label{subsec:LocalAttacks}
+%DD, sliding window, structure/value hiding
+Local attacks\index{Local attack} correspond to thwarting the local countermeasure designed to distinguish the correct selection vector from the others, thanks to the knowledge of the node vectors from the traces, thereby retrieving part of the key. Indeed, as explained in \autoref{subsec:ExactMatchingAttack}, an attacker knows that there exists a node vector exactly corresponding to one of the selection vectors; however, the information corresponding to the correct node vector is shared here.
+
+Most of the local attacks in the literature have a time complexity that is too high to be performed on the entire set of available node vectors. Therefore, a local attack $\psi$ takes as inputs some node vectors and the selection vectors. If the attack succeeds, it indicates which of the selection vectors is the correct one, thereby retrieving the corresponding key part. If the attack fails, it is either because the attack is not adapted to break the countermeasure of the scheme, or part of the information is missing to succeed in the attack \eg some of the node vectors corresponding to the shares are not contained in the inputs.
+
+Feeding the local attacks with the node vectors corresponding to the shares of the bit variable of the selection function is a challenge, as their positions are unknown among all the $\mathcal{N}$ node vectors available. Choosing a subset of node vectors to perform a local attack requires studying the algorithm structure. For instance, in \cite{JCEng:GPRW20}, the authors demonstrated their methodology to break the winning white-box challenge of the WhiBox 2017 contest\footnote{\url{https://whibox.io/contests/2017}}, which uses data dependency graphs to distinguish the round variables of the underlying AES implementation; a methodology that was also presented in \cite{TCHES:TGCX23}.
+
+The simplest way to do so is the \textit{sliding window}\index{Sliding window} approach described in \autoref{alg:SlidingWindow}, where an attacker performs their attack $\psi$ on contiguous nodes in the traces. While simplistic, this approach does not require studying the algorithm's structure.
+
+\begin{algorithm}
+    \caption{Sliding window attack paired with a local attack $\psi$}
+    \label{alg:SlidingWindow}
+    \begin{algorithmic}[1]
+    \Require
+    \Statex \bull The set of $\mathcal{N}$ node vectors $A$
+    \Statex \bull The set of $|\mathcal{K}|$ selection vectors $B$
+    \Statex \bull The window size $\W$ and step size $\Sl$
+    \Ensure The found key parts
+        \State $\Lambda\gets$ empty list
+        \State $i \gets 0$
+        \While{$i<\mathcal{N}-\W$}
+            \State $W\gets$ the list from the $i^{th}$ to the $(i+\W)^{th}$ node vectors
+            \State $\Lambda\gets \Lambda||\psi(B,W)$
+            \State $i\gets i+\Sl$
+        \EndWhile
+        \State\Return{$\Lambda$}
+    \end{algorithmic}
+\end{algorithm}
+
+The Sliding window approach is a successful method in real-world scenarios for breaking SEL masking schemes, as demonstrated in \autoref{chap:WBLPN} and \autoref{chap:FLDA}.
+
+\subsection{Optimal parameters of sliding window algorithms}
+\label{subsec:SlidingWindow}
+
+While a sliding window approach seems straightforward, the impact of the step size and window size is not clear. In this subsection, I will present unpublished minor results on studying the effect of sliding window parameters and how to optimize them.
+
+As explained in the previous \autoref{subsec:LocalAttacks}, a sliding window approach has parameter a \textit{window size}\index{Window size} $\W$, that corresponds to the number of studied elements within a window at each step; and a \textit{step size} $\Sl\in\{1,\cdots,\W\}$, that corresponds to the gap in between two windows of two consecutive steps. For two windows of two successive steps, $\W-\Sl$ elements overlap. 
+
+\begin{definition}
+    We denote the \textit{effective window size} of a sliding window algorithm by $\eta$, the maximum number such that for any $\eta$ consecutive elements, there exists a step in the sliding window algorithm where its corresponding window contains all these elements.
+\end{definition}
+
+\begin{theorem}
+    \label{theo:EffectiveWindowSize}
+    A sliding window algorithm of window size $\W$ and step size $\Sl\in\{1,\cdots,\W\}$ has an effective window size $\eta = \W - \Sl +1$
+\end{theorem}
+
+\begin{proof}
+    For a step $s \in \N$, a sliding window algorithm of window size $\W$ and step size $\Sl$ will have the window of interval $[s\Sl,s\Sl +\W]\subset\N$.
+
+    Then, we can write \textit{the effective window size} $\eta$ as:
+    \begin{equation}
+        \label{eq:EffectiveWindowSize}
+        \eta = \max_{m\in \N}( \{ \forall a, b \in \N \; s.t. \; b-a=m, \exists s \in \N \; s.t. \; [a,b] \subseteq [s\Sl, s\Sl +\W] \} \; holds)
+    \end{equation}
+    \begin{align*}
+        \text{Since }       &\Sl\leq\W, \bigcup_{s\in \N}[s\Sl, s\Sl +\W]=\N \\
+        \text{then: }   &\forall a \in \N, \exists s \in \N \; s.t. \; a\in [s\Sl, (s+1)\Sl -1] \\
+        \text{Furthermore, }&\forall a \in [s\Sl, (s+1)\Sl-1], [a, a+\W -\Sl +1] \subseteq [s\Sl, s\Sl + \W] \text{ as:}\\
+    \end{align*} 
+    \vspace{-3.5em}
+    \begin{align*}
+        \bigcup_{a\in [s\Sl, (s+1)\Sl-1]}[a, a+\W-\Sl + 1]&=[s\Sl, (s+1)\Sl - 1 + \W - \Sl +1] \\
+                                                          &=[s\Sl, s\Sl + \W]
+    \end{align*}
+        
+    
+    So, $\eta = \W - \Sl +1$ verifies \autoref{eq:EffectiveWindowSize}.
+
+    \vspace{1em}
+
+    Now we show that $\eta = \W - \Sl +2$ does not:
+    %$\forall s_1,s_2 \in \N$, $I=[s_1\Sl -1 , (s_1+1) \Sl+\W +1]\not\subseteq[s_2\Sl,s_2\Sl+\W]$, while $I$ being of size $\W - \Sl +2$.
+    \vspace{-.7em}
+    \[
+         I=[s \Sl + \Sl - 1, s \Sl +\Sl - 1+ \W - \Sl +2] = [s\Sl + \Sl -1 , s \Sl +\W +1] \\
+    \]
+    
+    For any step $s$, this interval $I$ of length $\W - \Sl +2$ is not fully contained by a window of size $\W$. Thus, $\eta = \W - \Sl +1$ is the maximum value verifying \autoref{eq:EffectiveWindowSize}.
+\end{proof}
+
+For studying the time complexity of an algorithm using a sliding window method, it is more interesting to study its time in function on its \textit{effective window size} $\eta$ rather than the window size $\W$. Indeed, a sliding window of parameters $\W=10$, $\Sl=1$ will have the same effective window size $\eta=10$ as if it had the parameters $\W=20$ and $\Sl=11$, which doesn't imply the same time for the algorithm.
+
+\paragraph{Pace, window complexity and optimal parameters} Even if there exists an infinity of values for the \textit{window size} and the \textit{step size} leading to the same \textit{effective window size}, only one will make the sliding window the fastest. To determine optimal values for $\W$ and $\Sl$, we introduce the \textit{pace}, which considers the time complexity of an algorithm depending on window size and the step size.
+
+\begin{definition}
+\label{def:windowComplexity}
+    Given an algorithm using a sliding window method, we denote by \textit{window complexity} the complexity of this algorithm to process a single window.
+\end{definition}
+
+\begin{definition}
+\label{def:pace}
+    Let $f(\W)$ be the \textit{window complexity} of an algorithm for a window of size $\W$. We denote the \textit{pace} of a sliding window algorithm of window size $\W$ and step size $\Sl$ by $\gamma$, the value $\gamma = \frac{f(\W)}{\Sl}$, in time per element. 
+\end{definition}
+
+The pace corresponds to the average time complexity required to process one element; therefore, multiplying the pace by the total number of elements that the sliding window must process yields the total time. Given that the total number of elements is constant, minimizing the total time of an algorithm used with a sliding window method corresponds to reducing the \textit{pace} $\gamma$.
+
+Since $\eta=\W-\Sl +1$, then $\Sl=\W -\eta+1$. So, for a chosen constant \textit{effective window size} $\eta$ of a sliding window of window size $\W$ and step size $\Sl$, we have: $\gamma=\frac{f(\W)}{\Sl}=\frac{f(\W)}{\W-\eta +1}$
+
+Once we find the optimal $\W$ value that minimizes the pace $\rho$ for a constant effective window size $\eta$, we can then retrieve the step size $\Sl$ using the \autoref{theo:EffectiveWindowSize}, which gives us the optimal parameters $\W$ and $\Sl$ for diminishing the total time.
+
+\paragraph{Remark} Rather than using the complexity of a sliding window algorithm, the designer can compute the average time for different window sizes, and find the in-practice optimal parameters for a given \textit{effective window size} using the same study of the \textit{pace}.
+
+\medskip
+
+In this work, we will not study the algorithms that select the subset of nodes to perform the attack on; instead, we will limit our study to the attack that determines whether a given subset of nodes contains the shares of a studied bit variable.
+
+
+\iffalse
+\paragraph{Pace complexity of a sliding window algorithm} Thanks to the knowledge of the \textit{window complexity} of an algorithm that takes for input a window of \textit{window size} $\W$, we can determine the \textit{pace} $\rho$ and find optimal parameters. However, this does not give us the overall complexity of the sliding window algorithm.
+
+\begin{definition}
+    \label{de:paceComplexity}
+    Given an algorithm that uses a sliding window method and its optimal parameters, we denote by \textit{pace complexity} the computational complexity of this algorithm for processing one sample point.
+\end{definition}
+
+\begin{definition}
+    Given a \textit{pace} $\rho$, an \textit{effective window size} $\eta$ and optimal parameters $\W$ and $\Sl$ minimizing the \textit{pace}, we denote by \textit{complexity of the sliding window algorithm} the time complexity of the \textit{pace} for its optimal parameters in function of the \textit{effective window size}.
+\end{definition}
+
+We will now show how to determine a \textit{pace complexity} with the proof of the following theorem:
+
+\begin{theorem}
+    \label{theo:complexity}
+    Let us denote by $\W$ the \textit{window size} and by $\Sl$ the \textit{step size}. An algorithm that has \textit{window complexity} $O(\alpha\W^\beta)$, with constants $\beta>1$ and $\alpha>0$, has optimal parameters $\W=\frac{\beta(\eta-1)}{\beta-1}$ and $\Sl=\W-\Sl+1$. Furthermore, its \textit{pace complexity is} $O\left(\alpha\eta^{\beta-1}\frac{\beta^\beta}{(\beta-1)^{\beta-1}}\right)$.
+\end{theorem}
+
+\begin{proof}
+    Thanks to \autoref{def:pace}, we have $\rho=\frac{\alpha\W^\beta}{\W-\eta+1}$. We are now searching for the value of $\W$ lowering the \textit{pace}, so let us determine the partial derivative:
+    \begin{align*}
+        &\frac{\partial\rho}{\partial \W}=\frac{\alpha\beta\W^{\beta-1}(\W-\eta+1)-\alpha\W^\beta}{(\W-\eta+1)^2}\\
+        \textnormal{Which reaches zero if: } &\alpha\beta\W^{\beta-1}(\W-\eta+1)=\alpha\W^\beta \\
+        \textnormal{After regrouping the }\W\textnormal{ we find: } &\W=\frac{\beta(\eta-1)}{\beta-1}
+    \end{align*}
+     Since, for positive values of $\W$, the partial derivative is negative before $\W=\frac{\beta(\eta-1)}{\beta-1}$ and positive after, we deduce that this \textit{window size} lowers the \textit{pace}, and therefore is the optimal parameter.
+
+     We can now write the \textit{pace} only in function of the \textit{effective window size} by replacing $\W$ and $\Sl=\W-\eta+1$ by their optimal values:
+     \[
+     \rho=\frac{\alpha\W^\beta}{\W-\eta+1}=\frac{\alpha\left(\frac{\beta(\eta-1)}{\beta-1}\right)^\beta}{\left(\frac{\beta(\eta-1)}{\beta-1}\right)-\eta+1}
+     \]
+
+     Finally, we compute the \textit{pace complexity} by observing the complexity of the \textit{pace} depending on the \textit{effective window size} $\eta$:
+
+     \[
+        \text{Since } \frac{\beta(\eta-1)}{\beta-1}-\eta-1=\frac{((\beta-1)+1)(\eta-1)}{\beta-1}-\eta+1=\frac{\eta-1}{\beta-1}\text{, we have:}
+     \]
+     \vspace{-1.5em}
+     \begin{align*}
+         O\left(\frac{\alpha\left(\frac{\beta(\eta-1)}{\beta-1}\right)^\beta}{\left(\frac{\beta(\eta-1)}{\beta-1}\right)-\eta+1}\right)
+         &=O\left(\frac{\alpha\left(\frac{\beta(\eta-1)}{\beta-1}\right)^\beta}{\frac{\eta-1}{\beta-1}}\right)\\
+         &=O\left(\frac{\alpha\beta^\beta(\eta-1)^{\beta-1}}{(\beta-1)^{\beta-1}}\right)\\
+         &=O\left(\eta^{\beta-1}\alpha\frac{\beta^\beta}{(\beta-1)^{\beta-1}}\right)
+         %&=O\left(\frac{\alpha\beta^\beta\eta^\beta}{(\eta-1)\left(\beta(\beta-1)^{\beta-1}-(\beta-1)^\beta\right)}\right)\\
+         %&=O\left(\frac{\alpha\beta^\beta\eta^\beta}{(\eta-1)(\beta-1)^\beta(\frac{\beta}{\beta-1}-1)}\right)\\
+         %&=O\left(\frac{\alpha\beta^\beta\eta^\beta}{(\eta-1)(\beta-1)^{\beta-1}}\right)=O\left(\alpha\frac{\beta^\beta}{(\beta-1)^{\beta-1}}\eta^{\beta-1}\right)
+     \end{align*} 
+\end{proof}
+
+\fi

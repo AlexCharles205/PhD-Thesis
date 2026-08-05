@@ -1,0 +1,64 @@
+\newgeometry{left=3cm,bottom=0.1cm}%To remove if abstract is longer : used to remove temporary bottom margin so there is no random blank page coming after the abstract, is useful only because the abstract is currently exactly one page long.
+
+
+\ifbool{consistentlayout}{
+	\DeclareDocumentEnvironment{abstractFR}{ O{} }{%
+		\addchap*{\abstractnameFR}%
+		{\chapteralign\normalsize\abstractauthorfont \authorname \par}% Author name
+		\vspace{\baselineskip}
+		{\chapteralign\parbox{.7\linewidth}{\chapteralign\normalsize\itshape\abstracttitlefont\@title}\par}% Thesis title
+		\bigskip\noindent\ignorespaces
+	}%
+	{}%end alt-abstract
+}{%
+	\DeclareDocumentEnvironment{abstractFR}{ O{\null\vfill} }{
+		\checktoopen
+		\tttypeout{\abstractnameFR}
+		%#1%added to be able to have abstract more than one page long
+		\thispagestyle{plain}
+		\begin{center}
+% 			{\normalsize \MakeUppercase{\univname} \par}% University name in capitals
+% 			\bigskip
+			{\huge\textit{\abstractnameFR} \par}
+			\bigskip
+% 			{\normalsize \facname \par}% Faculty name
+% 			{\normalsize \deptname \par}% Department name
+% 			\bigskip
+% 			{\normalsize \degreename\par}% Degree name
+% 			\bigskip
+% 			{\normalsize\bfseries \@title \par}% Thesis title
+% 			\medskip
+% 			{\normalsize \byname{} \authorname \par}% Author name
+% 			\bigskip
+		\end{center}
+	}
+	{
+		\vfill\null
+	}
+}
+
+\begin{abstractFR}
+\addchaptertocentry{\abstractnameFR} % Add the abstract to the table of contents
+
+%Cryptography is the science of keeping information secret in communications or stored data. Modern cryptography employs algorithms denoted as cryptographic primitives, on which their security depends on a large number: the secret key. Depending on the primitive and the key knowledge among the users, it allows them to keep their information secret from those who do not possess the secret key. These primitives are designed and studied in a black-box manner, meaning that only the information outside the box is accessible to an attacker. In contrast, the encryption process inside the box is inaccessible.
+
+La cryptographie est la science de la confidentialité de l'information, des communications et des données stockées. La cryptographie moderne emploie des algorithmes appelés primitives cryptographiques, dont la sécurité dépend d'un grand nombre : la clé secrète. En fonction de la primitive et de la connaissance de la clé parmi les utilisateurs, elles permettent de garder des informations secrètes de ceux qui n'ont pas accès à la clé. Ces primitives sont conçues et étudiées en boîte noire, c'est-à-dire que seule l'information en dehors de la boîte est accessible, tandis que le processus de chiffrement à l'intérieur est inaccessible.
+
+%However, the black-box model does not always reflect reality. In 1996, Paul Kocher demonstrated that the hardware implementing these primitives leaks computational information, allowing malicious users to uncover the secret key. This new field of research, known as physical cryptanalysis, has opened up new avenues for attacks and countermeasures against hardware implementations, which can be divided into two main categories: side-channel attacks, which rely on side-channel information leaked from the hardware, and fault attacks, which observe the impact of fault injection on the hardware.
+
+En revanche, en 1996, Paul Kocher a montré que l'information des calculs fuitant du matériel informatique implémentant ces primitives permettait à des utilisateurs malveillants de récupérer la clé secrète. Ce nouveau domaine de recherche, la cryptographie physique, a ouvert la voie à de nouvelles attaques et contremesures sur les implémentations sur matériel, qui peuvent être séparées en deux catégories : les attaques par canaux auxiliaires, qui ne dépendent que des informations fuyant des composants électroniques, et les attaques par fautes, qui observent l'impact d'une injection de faute dans le matériel.
+
+%A few years later, in 2002, Chow, Eisen, Johnson, and van Oorschot broadened the question by supposing that an attacker can have full access to what is inside the black box, reflecting a malicious user having access to the software implementation of a primitive, which corresponds to Digital Rights Management and mobile payments in practical cases. In that model, the box is transparent; therefore, such an attacker is referred to as a white-box attacker.
+
+Quelques années plus tard, en 2002, Chow, Eisen, Johnson et van Oorschot ont élargi la question en supposant que l'attaquant ait un accès total à ce qui se trouve à l'intérieur de la boîte noire, reflétant l'accès d'un utilisateur malveillant à un logiciel implémentant une primitive. Cela correspond à la gestion des droits numériques et aux paiements par mobile. Dans ce modèle, la boîte est transparente ; ainsi, un tel attaquant est nommé un attaquant de boîte-blanche.
+
+%Countermeasures based on lookup tables were initially proposed to resist white-box attackers; however, all have been broken. Moreover, in 2016, Bos, Hubain, Michiels, and Teuwen demonstrated that attacks from the side-channel field could compromise lookup table-based countermeasures, requiring no prior knowledge of the implementation and no human interaction. These attacks, later referred to as local attacks, were reinforced by the wide white-box model and required specific adaptations to masking schemes, which are countermeasures against such attacks from the side channel.
+
+Les contre-mesures basées sur les tables de correspondance initialement proposées ont toutes ont échoué à résister à un tel attaquant. De plus, en 2016, Bos, Hubain, Michiels et Teuwen ont montré que des attaques provenant du domaine de la boîte-grise pouvaient les compromettre sans aucune connaissance préalable sur l'implementation ni intervention humaine. Ces attaques, nommées par la suite ``attaques locales'' renforcées par le large domaine de la boîte blanche, contraignent à l'emploi et l'attaptation des schémas de masquage, les contre-mesures issues du domaine des canaux auxiliaires.
+
+%This thesis started with the analysis of the SEL masking scheme, the white-box state-of-the-art countermeasure at that time. We identified two new vulnerabilities; therefore, we proposed two new white-box local attacks that compromise this scheme in a short time with low memory usage and provide new constraints for future white-box designs. Since no secure, proven white-box countermeasures remained, we studied the combinations of masking schemes when one is applied after another. We demonstrated that two masking schemes exist that yield a secure combination but also have a vulnerability when combined in the opposite order, and we proposed a more optimized countermeasure. Lastly, to better assess white-box local attacks, we propose a new model based on symmetric cryptography security games, which clarifies the attacker's capabilities and provides a hard, necessary, but not sufficient condition for white-box countermeasures to fulfill. Additionally, we provided initial insights on fault attacks in the white-box context, which we consider to be the primary threat that the white-box community must address now.
+
+Cette thèse a commencé par l'analyse du schéma de masquage à l'état de l'art SEL. Nous avons proposé deux nouvelles attaques locales qui compromettent ce schéma en temps court et faible mémoire, fournissant de nouvelles contraintes pour les futures conceptions de contre-mesures en boîte blanche. Par la suite, nous avons proposé une nouvelle contre-mesure et étudié la combinaison de schémas de masquage quand l'un est appliqué après l'autre. Nous avons montré que l'application consécutive de deux schémas de masquages était à l'épreuve des attaques, alors que faible quand appliquée dans le sens opposé. Enfin, nous avons proposé un premier modèle pour ces attaques et schémas de masquage basé sur les jeux de sécurité de la cryptographie symétrique, permettant de clarifier les possibilités d'un tel attaquant en donnant une condition difficile et nécessaire à respecter pour les contre-mesures. De plus, nous avons proposé une étude des attaques par faute en boîte-blanche, que nous considérons comme menaces principales que la communauté scientifique doit désormais étudier.
+
+\end{abstractFR}
+\restoregeometry

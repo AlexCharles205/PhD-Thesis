@@ -1,0 +1,444 @@
+\section{Haystack ciphers in CPA model}
+\label{sec:cpa}
+
+%{We don't need to define decryptions in this section!! idk how to deal writing-wise}
+
+%{emphasize that CPA model is useful for analyzing countermeasures and making formal security claims}
+
+%{we do not consider gadgets since there already too much to check; but one has to keep them in mind and it should be plausible that they exist in the white-box setting and do not leak locally; e.g. gadgets with provable security against DCA/LDA is already a good start}
+
+%{Example of HO filtering against DSoISW : we attacked the randomness of the gadget, not the decoding function}
+
+%{Not all secure countermeasures are useful: can just take existing encryption - can not easily compute over it. With countermeasures, it is at least plausible (we have somewhat lightweight gadgets with certain security guarantees). So some homomorphic properties are needed.}
+
+% -------------------------
+
+\subsection{On the plaintext size}
+
+\begin{proposition}
+%Let $(\Enc,\Dec)$ be a countermeasure encoding every input bit in parallel (i.e., $\Enc(x_1,\ldots,x_n) = \Enc'(x_1) || \ldots || \Enc'(x_n)$ for some randomized function $\Enc'$), $\Enc$ independent of the secret key, $r$ a nonnegative integer, and $(E_k,D_k)$ be the corresponding Haystack cipher.
+%Then, for any IND-CPA adversary for $(E_k,D_k)$ for a fixed $n>1$, there exists an IND-CPA adversary for $(E_k,D_k)$ for $n=1$ with the same IND-CPA advantage.% and vice versa.
+Let $(\Enc,\Dec)$ be a countermeasure with $\Enc$ independent of the key. For any $r \in \Z_{\ge0}$, $b \in \Z_{>0}$, let $(E_{\vec{k},r,b},D_{\vec{k},r,b})$ be the Haystack cipher corresponding to the countermeasure $(\Enc^{\otimes b}, \Dec^{\otimes b})$ and $r$ random bits (as in \autoref{def:haystack}). 
+%
+Then, for any $b > 1$, any IND-CPA adversary $A_b$ against $E_{\vec{k},r,b}$ can be converted to an IND-CPA adversary $A_1$ against $E_{\vec{k},r,1}$ with the same IND-CPA advantage.
+\end{proposition}
+\begin{proof}
+%$(n=1$~to~$n>1)$ The adversary for $n>1$ simply  runs the 1-bit adversary and pads its queries (messages) with all zeroes before passing them to the $n$-bit encryption oracle.%{this is WRONG, need to check if the $\Enc(0)$ is random-looking or not?}
+
+%$(n > 1$~to~$n=1)$
+We must construct the adversary for the 1-block Haystack cipher $E_{\vec{k},r,1}$.
+We will simulate the adversary $A_b$, and respond to its $b$-block queries by querying the target 1-block oracle with the first message block, extending the ciphertexts by concatenating encodings of the remaining message blocks, and reshuffling the full extended ciphertexts in a randomly chosen fixed order.
+Such simulated encryption is indistinguishable from a $b$-block encryption. More precisely, it is easy to see that the following two functions have equal distributions:
+\begin{align*}
+&\Shuf_{\vec{k}'}\Big(\Shuf_{\vec{k}}(\Enc(\vec{m}_1)||\$^r)\,||\,\Enc(\vec{m}_2)\,||\,\ldots\,||\,\Enc(\vec{m}_n)\Big)\\
+&\Shuf_{\vec{k}''}(\Enc(\vec{m}_1)||\Enc(\vec{m}_2)||\ldots||\Enc(\vec{m}_n)||\$^r),
+\end{align*}
+where the three involved permutations are chosen uniformly at random.
+It follows that the IND-CPA game with $b=1$ blocks can be solved with the same advantage as the given adversary for $b>1$ blocks.
+
+%{more precise, in math}
+\end{proof}
+
+One could expect a reduction in the other direction. The idea would be to pad a 1-block query into a $b$-block query (arbitrarily). The irrelevant ciphertext blocks could be treated as noise. The problem is that this noise may have a different distribution than the bits of $\$^r$ expected by the 1-block adversary, potentially preventing to perform their attack.
+In practice, non-uniformly distributed randomness would not significantly affect any attacks and may even help to classify and group ciphertext bits, reducing randomness and improving the attacks. Due to this argument, we will mainly focus on 1-block countermeasures (with block size $n=1$ bit in most cases). In addition, we can also formally prove the converse for encodings whose output distribution is uniform.
+
+\begin{proposition}
+If $\Enc(\vec{x})$ has a uniform distribution in $\F_2^{s}$ for uniformly distributed $\vec{x} \in \F_2^n$, then any adversary against $E_{\vec{k},r,1}$, $r \ge b\cdot s$ can be converted into an adversary against $E_{\vec{k},r-b\cdot s,b}$.
+\end{proposition}
+\begin{proof}
+Given a $1$-block query of the adversary, we will pad it with blocks chosen uniformly at random, and query the $b$-block oracle, passing the result to the adversary.
+It is easy to see that the following two distributions are equal (due to the uniformity assumption):
+\begin{align*}
+&\Shuf_{\vec{k}}(\Enc(\vec{m})||\$^r)\\
+&\Shuf_{\vec{k}}(\Enc(\vec{m}_1)||\Enc(\vec{t}_2)||\ldots||\Enc(\vec{t}_b)||\$^{r-b\cdot s}),
+\end{align*}
+where each block $\vec{t}_i \in \F_2^n$ is chosen uniformly at random.
+\end{proof}
+
+
+% ----------------------
+
+\subsection{Haystack-ISW}
+
+In this section, we illustrate Haystack ciphers by using linear countermeasures for instantiation. All such ciphers are insecure due to being susceptible to a linear algebraic attack, essentially a direct reinterpretation of the trace-based LDA attack in the IND-CPA Haystack model. These examples serve the purpose of showing how Haystack ciphers work and how closely connected the attacks on them and the corresponding white-box countermeasures are.
+
+\begin{definition}[Haystack-ISW]
+\label{def:haystack-isw}
+For a positive integer $\ell > 1$, define
+\[
+\Enc^{\text{ISW}}_{\ell}: \F_2 \to \F_2^{\ell}: p \mapsto (
+p \oplus t_2 \oplus \ldots \oplus \ldots t_{\ell},
+~
+t_2, t_3, \ldots, t_{\ell}),
+\]
+where all $t_i$ are sampled independently and uniformly at random from $\F_2$.
+Furthermore, define the corresponding Haystack cipher with $r$ random bits and $m=\ell+r$ ciphertext bits by $\text{Haystack-ISW}_{\ell,r}=(E_{\vec{k},\ell,r},D_{\vec{k},\ell,r})$.
+\end{definition}
+
+\newcommand{\rr}{{\$}}
+
+An unpacked definition of the Haystack-ISW encryption is given by: \[
+E_{\vec{k},\ell,r}(p) = \Shuf_{\vec{k}}(
+p \oplus t_2 \oplus \ldots \oplus t_{\ell},
+~
+t_2, t_3, \ldots, t_{\ell},
+~
+\rr_{1}, \ldots, \rr_{r}).
+\]
+%Here, we unified the indexes of random bits. However,
+It is important to distinguish the encoding randomness $(t_2,\ldots,t_{\ell})$ from the Hay randomness $\$^r=(\rr_{1}, \ldots, \rr_{r})$: the former carries the information about the message $p$ while the latter is just noise aiming to hide the positions of shares after shuffling.
+
+%{What denotation of the randomness added at the end of the Haystack ? I propose "Haystack randomness" instead of "encoding randomness" which could be mixed with the actual ISW encoding randomness}
+%{why not "haystack randomness"? not sure why you write "instead of", in my text "encoding randomness" refers to ISW randomness}
+
+We will now illustrate the reinterpretation of the white-box LDA attack as an IND-CPA attack on the symmetric-key cipher Haystack-ISW. As mentioned in \autoref{subsec:SymmetricSecurity}, it is sufficient to recover (an equivalent of) a decryption function; winning the CPA game then is trivial. The proof follows the idea of the LDA attack in the white-box model.
+
+\begin{proposition}
+\label{st:lda-on-haystack-isw}
+There exists an IND-CPA adversary against Haystack-ISW cipher ($E_{\vec{k},\ell,r}$) with time and query complexity $\bigO(m^{\omega})$ and negligible failure probability (note $m=\ell+r$).
+\end{proposition}
+\begin{proof}
+Let $\epsilon \in \Z_{>0}$ be a parameter and set $\mathcal{T}=\ell+r+\epsilon$. Perform $\mathcal{T}$ queries with random inputs, obtaining ciphertexts $\vec{c}_i=E_{\vec{k},\ell,r}(p_i) \in \F_2^{\ell+r}$, $1 \le i \le \mathcal{T}$. Let $C$ be an $(\ell+r+\epsilon)\times (\ell+r)$ matrix with rows $(\vec{c}_i)_i$. Observe that the matrix $C$ is uniformly random over $\F_2$ (over the choices of $p_i$ and the encryption randomness). Thus, it has a nontrivial right kernel with negligible probability (exponentially small in $\epsilon$). It follows that $C$ has full rank $\ell+r$ with overwhelming probability. It follows that the weight-$\ell$ vector $\vec{z}$ describing the position of the $\ell$ shares after shuffling is the unique solution to the equation $C \times \vec{z} = \vec{p}$, which can be recovered using any linear algebra method. This vector allows efficient decryption and straightforward winning of the IND-CPA game.
+\end{proof}
+
+The definition and the attack extend straightforwardly to any linear encoding function over any finite field, including inner-product masking, polynomial masking, and code-based masking \cite{TCHES:WMCS20} which covers all previous examples. We now demonstrate here that a CPA attacker can break a code-based Haystack cipher using an attack derived from LDA. 
+
+\begin{definition}[Haystack-CB]
+\label{def:haystack-cb}
+Let $\F$ be a finite field, $\ell \in \Z_{>0}$ and $G \in \F^{(n + \ell) \times s}$ be a right-invertible matrix (in particular, $s \ge n + \ell$).
+Define an encoding function
+\[
+\Enc^{\text{CB}}_{\ell,G}: \F^n \to \F^{s}: \vec{p} \mapsto (\vec{p} || \$^{\ell}) \times G,
+\]
+where $\$^{\ell}$ is sampled uniformly at random from $\F^{\ell}$.
+
+Furthermore, define $\text{Haystack-CB}_{\ell,G}=(E_{k,\ell,G,r},D_{k,\ell,G,r})$ as the corresponding Haystack cipher with $r$ random bits.
+\end{definition}
+\begin{remark}
+In principle, the Hay randomness $\$^r$ can be included in the definition of $G$, by increasing $\ell$ and passing the added random bits to the output without mixing in the generator matrix $G$.
+\end{remark}
+
+\begin{proposition}
+\label{st:lda-on-haystack-cb}
+There exists an IND-CPA adversary against Haystack-CB ($E_{k,\ell,G,r}$) with time and query complexity $\bigO(m^{\omega})$ and negligible failure probability (note $m=s+r$).
+\end{proposition}
+\begin{proof}
+The proof is similar to the \autoref{st:lda-on-haystack-isw}. Although the corresponding matrix $C$ is not fully random and not full rank due to possible redundancies introduced by $G$, it is easy to show that any solution to the equation $C \times \vec{z} = \vec{p}^{(j)}$ yields a decryption function with overwhelming probability. Here, $\vec{p}^{(j)}$ is a vector corresponding to the $j$-th coordinate of the messages.
+\end{proof}
+
+\iffalse
+\begin{proposition}[informal]
+\label{st:informal-lda-on-haystack-cb}
+There exists an IND-CPA adversary against a Hastack cipher representing a Code-Based countermeasure with polynomial time and query complexity and negligible failure probability.
+\end{proposition}
+For completeness, the proof is given in \autoref{appendix:CPA-attack-CB}.
+\fi
+
+% \if\Draft1
+% Of course, none of this is surprising, and the only aim is to show how weak white-box attacks translate into weak Haystack ciphers.
+% \fi
+
+% %{I don't like this last sentence "Of course, none of this is surprising", like all of what we did in this subsection was useless : need better wording}
+
+% %{I would remove it}
+
+% ----------------------
+
+\subsection{Haystack-SEL}
+\label{subsec:Haystack-SEL}
+%{Probly can move this part to appendix and say that this does not lead to useful WB countermeasures or even Haystack ciphers. Although it helps to show that Haystack model simplifies analysis.}
+
+The SEL masking scheme \cite{TCHES:SekEisLis21} leads to another example of a Haystack cipher. Due to several attacks (\autoref{chap:WBLPN}, \autoref{chap:FLDA}) its practical relevance is significantly diminished. For completeness, we provide a detailed study of the attacks and their interpretation in the Haystack framework, as well as variations of the SEL masking scheme combined with ISW sharing as was suggested in \autoref{chap:FLDA}.
+
+%provides detailed study of the SEL masking scheme presented in \cite{TCHES:SekEisLis21} and its combinations with the ISW masking scheme \cite{C:IshSahWag03}, simplified by their Haystack representations. With \autoref{st:flda-on-haystack-sel}, we mounted a CPA attack based on the Filtering Linear Decoding Analysis (FLDA) presented in \cite{TCHES:ChaUdo24} on the SEL masking scheme alone. Since the SEL masking scheme is non-linear and not secure on its own, we studied its combination with the ISW masking scheme, which was proposed in \cite{EPRINT:ChaUdo25} but not thoroughly investigated, and we show that no order of application of ISW and SEL results in relevant countermeasures.
+
+\paragraph{Haystack ciphers from pure SEL scheme} We now advance to the case of nonlinear masking, focusing on the scheme of \cite{TCHES:SekEisLis21}, which includes \cite{AC:BirUdo18} as a special case. Its decoding function consists of one nonlinear monomial of degree $d$ summed with $\ell$ linear shares. We remark that \cite{TCHES:SekEisLis21} only proposed gadgets for degrees 2 and 3, meaning that the instantiation of the scheme for higher degrees is still an open problem. Nonetheless, we analyze the scheme in full generality since our current study does not involve gadgets.
+
+\begin{definition}[Haystack-SEL]
+\label{def:haystack-sel}
+For integers $\ell,d \in \Z_{>0}$, define
+\begin{multline}
+\Enc^{\text{SEL}}_{\ell,d}: \F_2 \to \F_2^{\ell+d}: \\
+p \mapsto (
+p \oplus \$_1\$_2\ldots\$_d \oplus \$'_2 \oplus \ldots \oplus \$'_{\ell},
+~~
+\$'_2, \ldots, \$'_\ell,
+~~
+\$_1, \$_2, \ldots, \$_{d}),
+\end{multline}
+where all $\$_i,\$'_j$ are sampled independently and uniformly at random from $\F_2$.
+Furthermore, define $\text{Haystack-SEL}_{\ell,d,r}=(E_{k,\ell,d,r},D_{k,\ell,d,r})$ as the corresponding Haystack cipher with $r$ random bits.
+\end{definition}
+
+\begin{proposition}
+\label{st:flda-on-haystack-sel}
+There exists an IND-CPA adversary against Haystack-SEL ($E_{k,\ell,d,r}$) with time and query complexity $\bigO((\ell+d+r)^{\omega+1})$ and negligible failure probability.
+\end{proposition}
+\begin{proof}
+We will reapply the filtered LDA attack \cite{TCHES:ChaUdo24} in the Haystack cipher model.
+Let $\epsilon \in \Z_{>0}$ be a parameter and set $N=3(\ell+d+r+\epsilon)$. Perform $N$ queries with random inputs, obtaining ciphertexts $\vec{c}_i=E_{k,\ell,r}(m_i) \in \F_2^{\ell+d+r}$, $1 \le i \le N$. For each output bit position $j$, $1 \le j \le \ell+d+r$, perform the following attack. Let $\hat{S}$ denote the subset of ciphertexts for which the $j$-th bit equals 0. Let $\hat{C}$ be an $(\ell+r+\epsilon)\times (\ell+r)$ matrix with rows being ciphertexts from $\hat{S}$, and let $\hat{m}$ be the vector of plaintexts corresponding to the chosen ciphertexts. Then, apply the linear algebraic attack from \autoref{st:lda-on-haystack-isw} and \autoref{st:lda-on-haystack-cb}, by solving the equation $\hat{C} \times \vec{z} = \hat{m}$. In case $c_j$ corresponds to one of the nonlinear shares $\$_1,\ldots,\$_d$, the nonlinear monomial will be equal to 0, and we will have essentially an ISW-sharing of the message among unrelated random bits. The chances of having less than $\ell+d+r+\epsilon$ selected ciphertexts for each position $j$ are exponentially small in $\epsilon$; the same can be shown for the chances of having a non-unique solution. Therefore, with overwhelming probability, the attack succeeds and recovers the positions of linear shares and the positions of nonlinear shares. This allows the decryption of ciphertexts in 1/2 of the cases (when $\vec{c}_j = 0$), which is sufficient for breaking CPA security.
+\end{proof}
+
+\paragraph{Haystack ciphers from SEL-then-ISW combination} First, we study the composed countermeasure where a SEL-encoded input is further encoded with ISW. For simplicity, we set the number of linear shares in SEL to 1, since it is already expanded to more linear shares by ISW, and there is no clear benefit of having a larger amount of them. This means that we have no $\$'$ shares in \autoref{def:haystack-sel}.
+
+\begin{definition}[Haystack-SEL-ISW]
+\label{def:haystack-sel-isw}
+For positive integers $\ell,d \in \Z_{>0}$, define
+\[
+\Enc^{\text{SEL-ISW}}_{\ell,d}: \F_2 \to \F_2^{(d+1)\ell'}: 
+p \mapsto [\Enc^{\text{ISW}}_{\ell}]^{\otimes(d+1)}(\Enc^{\text{SEL}}_{1,d}(p)),
+\]
+Furthermore, define $\text{Haystack-SEL-ISW}_{\ell,d,r}=(E_{k,\ell,d,r},D_{k,\ell,d,r})$ as the corresponding Haystack cipher with $r$ random bits.
+\end{definition}
+
+The decoding function of SEL-ISW has the shape of the SEL decoding function but with each variable independently replaced by $\ell'$ linear shares:
+\begin{multline}
+p = \Dec^{\text{SEL-ISW}}_{\ell,d}(x) = x'_{1} + \ldots+x'_{\ell} +\\
+(x_{1,1}+\ldots+x_{1,\ell})\cdot
+(x_{2,1}+\ldots+x_{2,\ell})\cdot
+\ldots\cdot
+(x_{d,1}+\ldots+x_{d,\ell}).
+\end{multline}
+
+We now survey the main known attacks against this countermeasure from \autoref{chap:WBLPN} and \autoref{chap:FLDA}. We recall that, in the corresponding Haystack cipher, the positions of the shares are unknown to the adversary. Two basic attacks against this cipher are based on guessing the locations of some shares. First, by guessing $\ell$ shares $(x_{i,1},\ldots,x_{i,\ell})$ of one of the nonlinear factors $(x_{i,1}+\ldots+x_{i,\ell})$, one can run the filtering attack. This is essentially a variant of the ``higher-order filtering attack''. A similar option is to guess the positions of the $\ell$ linear shares $(x'_1,\ldots,x'_{\ell})$, compute their sum, and correlate with the input. This is the "higher-order differential computation analysis" attack \cite{TCHES:GouRivWan20}. Both attacks have complexity dominated by guessing the locations of shares and a small factor of extra work. This requires time $\Omega(\binom{m}{\ell})=\Omega(m^\ell)$ for $m \gg \ell$. Another general attack is the "higher-degree decoding attack", a generalization of LDA, which is based on linearization and runs in time $\bigO(m^{\omega d})$.
+
+A more powerful attack is the LPN method, which exploits the key algebraic weakness of the scheme: the monomial has a strong tendency to be equal to zero (probability $1-2^{-d}$), so that the scheme degenerates to a linear masking on most inputs. The tendency becomes stronger for higher $d$. However, the attack is exponential in the size of the ciphertext $m$. Using complexity estimate $\bigO\left(\frac{m^{\omega-1}}{(1-2^{-d})^m}\right)$ from \autoref{chap:WBLPN} with $\omega=2.8$, one needs $m\ge600$ to achieve 128-bit security for $d=3$, and the number roughly doubles with each increment of $d$.
+
+%Overall, it might be possible to find parameters leading to a polynomial-time masking scheme computations and only super-polynomial attacks. However, 
+Due to the absence of known gadgets and strong attacks on the scheme / cipher, we do not explore the possibilities of trade-offs in parameters and focus on more relevant schemes.
+
+
+\paragraph{Haystack ciphers from ISW-then-SEL combination} Now, we will first apply the ISW encoding and then split each linear share into a SEL-sharing.
+
+\begin{definition}[Haystack-ISW-SEL]
+\label{def:haystack-isw-sel}
+For positive integers $\ell,d,\ell' \in \Z_{>0}$, define
+\[
+\Enc^{\text{ISW-SEL}}_{\ell,d,\ell'}: \F_2 \to \F_2^{(d+\ell)\ell'}: 
+p \mapsto [\Enc^{\text{SEL}}_{\ell,d}]^{\otimes\ell'}(\Enc^{\text{ISW}}_{\ell'}(p)),
+\]
+Furthermore, define $\text{Haystack-ISW-SEL}_{\ell,d,\ell',r}=(E_{k,\ell,d,\ell',r},D_{k,\ell,d,\ell',r})$ as the corresponding Haystack cipher with $r$ random bits.
+\end{definition}
+
+The decoding function of ISW-SEL has the shape of a sum of $\ell'$ instances of the SEL decoding function:
+\begin{align*}
+p = \Dec^{\text{ISW-SEL}}_{\ell,d,\ell'}(x) = 
+~&x_{1,1}\cdot\ldots\cdot x_{1,d} ~+~ x'_{1,1} + \ldots + x'_{1,\ell}\\
+&\vdots\\
++~ &x_{\ell',1}\cdot\ldots\cdot x_{\ell',d} ~+~ x'_{\ell',1} + \ldots + x'_{\ell',\ell}.
+\end{align*}
+
+This cipher seems to be much more resistant to various attacks. First, one needs to find all $\ell'\ell$ linear shares to perform a correlation attack (HODCA). Filtered LDA requires filtering at least one variable per each nonlinear monomial, that is, positions of $\ell'$ variables need to be guessed (with some slack given by the fact that we can use any of the $d$ variables per each monomial). HDDA still takes the same amount of time: $\bigO(m^{\omega d})$. The LPN noise of the construction increases linearly in $\ell'$ from $2^{-d}$ to $\frac 12(1-(1-2^{1-d})^{\ell'}) = \ell'2^{-d} + \bigO((\ell')^2)$ (\autoref{prop:amplify-noise}), making LPN less performant. In particular, setting $\ell'=2^d$ keeps the noise nearly constant (lower bounded by 0.43), although it is costly for large $d$. In this setup, for $\lambda$-bit security against HDDA, one could set $d=\sqrt{\lambda}, \ell'=2^{\sqrt{\lambda}},m=2^{\frac{\sqrt{\lambda}}{\omega}}$ so that $\bigO(m^{\omega d})=\bigO(2^{\lambda})$ and the LPN noise is constant. Again, the ciphertext size $m$ is superpolynomial in $\lambda$, making the scheme not asymptotically efficient, and we do not even consider the gadgets' complexity.
+
+We conclude that SEL and its combinations with ISW do not yield efficient masking schemes or haystack ciphers.
+
+
+%\if\Draft1
+% \subsubsection{Connections to Goldreich's and local PRGs and weak PRFs}
+
+% %{Connection to Goldreich's PRG.
+% Reading a bit, not convinced the connection is close enough.
+% {TCC:AppRay16} claims that cite{C:BFKL93} conjectures that XOR-MAJ is a weak PRF when the indexes are secret and the PRF input is random and public (weak PRF). Replacing with XOR-AND makes it essentially SEL. However, most literature studied "dual" wPRFs (= Goldreich's PRG), where the indexes are public and the input is secret.
+% \\
+% So the best we can do is to say that our algorithms are similar to dual of Goldreich's PRG and thus our work motivates their analysis..
+% \\
+% Another nice point is that best attacks on those are algebraic and correlation ones, well studied.
+% }
+
+% %{can mention that we can define a Haystack cipher for $p + f(\$)$ for any function $f$; but to be useful in WB we need gadgets, which is difficult even for restricted security criteria (correlation/algebraic security)}
+% \fi
+
+% ----------------------
+
+\subsection{Haystack-DS (Dummy Shuffling)}
+\label{subsec:Haystack-DS}
+
+We now move on to white-box countermeasures based on dummy shuffling \cite{EC:BirUdo21} and proceed to define and analyze the corresponding haystack ciphers. We will consider its combinations with ISW relying on our previous work \autoref{chap:S5}.
+
+\subsubsection{Haystack ciphers from pure Dummy Shuffling}
+
+Although shuffling is already at the heart of the haystack ciphers, it is only used \emph{statically}: the resulting permutation of the elements only depends on the secret key $k$, and is fixed during the security games. 
+Dummy shuffling, on the other hand, is \emph{dynamic}: the shuffling permutation is randomly generated \emph{for each execution} (this applies to the algebraic security and probing models, as well as to the haystack ciphers; in the real white-box setting, the order has to be derived pseudorandomly from the input). Its purpose is to introduce nonlinearity and prevent (higher-degree) algebraic attacks (HDDA in the white-box terminology \cite{JCEng:GPRW20}).
+
+\begin{definition}[Haystack-DS]
+\label{def:haystack-ds}
+For integers $d \in \Z_{>0}$, define
+\[
+\Enc^{\text{DS}}_{d}:~~
+\F_2^n \to \F_2^{nd+\epsilon}:~~
+\vec{p} \mapsto f ~||~ \Shuf_{\vec{f}}(\vec{p}, \vec{t}_2, \ldots, \vec{t}_d),
+\]
+where each $\vec{t}_i \in \F_2^n$ is sampled uniformly at random, $\vec{f} \in \F_2^{\epsilon}$ is the shuffling seed sampled uniformly at random.
+Furthermore, define $\text{Haystack-DS}_{d,r}=(E_{\vec{k},d,r},D_{\vec{k},d,r})$ as the corresponding Haystack cipher with $r$ random bits.
+\end{definition}
+
+Note that $\Shuf_{\vec{f}}$ shuffles whole $n$-bit blocks with a permutation of $d$ elements, while $\Shuf_{\vec{f}}$ of the haystack cipher ciphers elements bitwise yet statically. This means that, for each key $\vec{f}$, there exist $d$ fixed lists of positions of ciphertext bits, each of length $n$, such that, for each ciphertext, one of the lists describes positions of the bits of $\vec{p}$.
+
+Of course, pure dummy shuffling countermeasure and the corresponding haystack cipher are insecure against correlation attacks: each encoding bit has correlation $\frac{1}{2d}$ with the input, and this property is preserved after the Haystack's static shuffling. The adversary just has to test each ciphertext bit for the correlation. Therefore, it is suggested to use dummy shuffling together with the ISW countermeasure. In \autoref{chap:S5}, we considered both ways of composing ISW and DS: first ISW then DS and vice versa. The key difference between them is how the DS circuit refreshing procedure is affected. Later, we will briefly discuss the difference and how to model it in the haystack cipher model. Other than that, the two orders of composition have the same state representation and encoding/decoding functions, which we denote by DS+ISW.
+
+\paragraph{Shuffling information}
+We include $\vec{f}$ in the output so that the encoding is in fact invertible. Since $\vec{f}$ contains sensitive information about the countermeasure, it has to be protected in some way, for example encrypted (note that it does not take part in the computations, so that it only needs to be accessed at the encoding and decoding stages). However, this interesting question is outside of scope of our work, and we will ignore the presence of $\vec{f}$ in the ciphertext.
+
+
+\subsubsection{Haystack ciphers from DS+ISW}
+\label{subsubsec:DS+ISW}
+
+\begin{definition}[Haystack-DS+ISW]
+\label{def:haystack-ds-isw}
+For integers $d,\ell \in \Z_{>0}$, define
+\begin{multline}
+\Enc^{\text{DS+ISW}}_{d,\ell}:~~
+\F_2^n \to \F_2^{nd\ell+\epsilon}:~~
+\vec{p} \mapsto \vec{f} ~||~ \Shuf_{\vec{f}}(\\
+[\vec{p} + \vec{t}_{1,2} + \ldots + \vec{t}_{1,\ell},
+\vec{t}_{1,2}, \ldots, \vec{t}_{1,\ell}],~
+[\vec{t}_{2,1}, \ldots, \vec{t}_{2,\ell}],~
+\ldots,~
+[\vec{t}_{d,1}, \ldots, \vec{t}_{d,\ell}]),
+\end{multline}
+where each $\vec{t}_{i,j} \in \F_2^n$ is sampled uniformly at random, $\vec{f} \in \F_2^{\epsilon}$ is the shuffling seed sampled uniformly at random.
+Furthermore, define $\text{Haystack}_r\text{-}\text{DS}_d\text{+}\text{ISW}_{\ell}=(E_{\vec{k},d,\ell,r},D_{\vec{k},d,\ell,r})$ as the corresponding Haystack cipher with $r$ random bits and ciphertext size $m=nd\ell+\epsilon+r$.
+\end{definition}
+
+%{we represent dummy slots by uniform randomness, but there could be encoded AND outputs, which when added make a 1/4-weight function}
+
+%{Terminology: main/dummy slots}
+
+%{For simplicity, we do not consider shuffled Haystack-like randomness inside slots}
+
+Note that $\Shuf_{\vec{f}}$ shuffles $d$ whole $n\ell$-bit blocks (emphasized by the square brackets, also called ``slots'') with a single permutation of $d$ elements. However, the haystack cipher adds static shuffling on bit level, hiding positions of all those shares.
+
+\paragraph{Cryptanalysis method against Haystack-DS+ISW} Following the study of Haystack-ISW+DS defined in \autoref{def:haystack-ds-isw}, we outline the best-known cryptanalysis methods against Haystack-DS+ISW \cite{COSADE:BRVW19,JCEng:GPRW20,EC:BirUdo21,TCHES:ChaUdo23}, to assess the minimal parameters of Haystack-ISW+DS to achieve $\lambda$ bits of security in \autoref{sec:cpa}. We set $n=1$ for simplicity.
+
+\emph{(HODCA)} Guess $\ell$ locations of bit shares inside one slot and correlate their sum to one of the plaintext bits, e.g. $p_1$. The correct guess would have correlation $\frac{1}{2d}$. The complexity of the attack is $\bigO(\binom{m}{\ell}d)$, which is equal to $\bigO(m^\ell d)$ when $\ell \ll m$. Here, the cost of guessing is $m^{\ell}/d$ since there are $d$ correct guesses (one per each slot), and the cost of correlation detection is $\bigO(d^2)$.
+
+\emph{(HDDA)} Let $z_i = z_i(c)$, $1 \le i \le d$ correspond to the linear decoding function (adding the shares) of the plaintext bit $p_1$ when the $i$-th slot is main. Consider the product of these functions $g = z_1z_2\ldots z_d$. This is a degree-$d$ function of the ciphertext which is equal to 0 whenever $p_1=0$ and behaves randomly otherwise. Finding such a function can be done using an HDDA variant. Roughly speaking, one constructs a set of vectors corresponding to ciphertexts augmented with all products of their coordinates up to degree $d$. One set is constructed for a set of fully random plaintexts, and another set is constructed for a set of random plaintexts with $p_1$ fixed to 0. Then, one computes the two kernels of these sets (more precisely, subspaces of linear functions that vanish on all vectors from the set). These two kernels will differ since the vector describing the function $g$ will only be in the latter one (with overwhelming probability). This allows to mount a CPA attack. The complexity is $\bigO(m^{\omega d})$.
+
+\emph{(LPN)} One can try to exploit the correlation mentioned in the HODCA attack algebraically and find the required linear combination through an LPN attack. The error $\tau$ of the equation is equal to
+%$\frac 12 \cdot \frac{d-1}{d}$,
+% same as:
+$\frac 12 - \frac{1}{2d}$,
+which approaches $\frac{1}{2}$ as $d$ increases (note that \cite{TCHES:ChaUdo23} is considered a proven lower bound on the noise, while we consider the actual noise rate in the encryption scheme). One general formula for high-noise regime was given in \cite{PQCRYPTO:BotMay18}, which is $2^{1.3m\tau}$. For high $d$, $\tau \approx 1/2$ and we need about $m \ge 213$ to get 128-bit security. For low $d$, e.g. $d=5$ we get $\tau=2/5$ for which we need about $m \ge 400$ to get 128-bit security according to \cite[Table 5]{C:EssKubMay17}. Note that one needs $m\ge560$ to be secure against HDDA for $d=5$. We conclude that LPN does not pose a serious threat unless both $m$ and $d$ are small.
+
+\paragraph{Minimal parameters}
+Based on the best-known attacks
+summarized in \autoref{subsubsec:DS+ISW}, simplifying, we derive the following parameter constraints to secure Haystack-DS+ISW against known cryptanalysis (for $n=1$ encoded bit):
+\begin{align*}
+&\omega d \cdot \log_2{\frac{em}{d}} \ge \lambda,&&\text{(HDDA)},\\
+&\ell \cdot \log_2{\frac{e{m}}{\ell}} \ge \lambda,&&\text{(HODCA)},\\
+&
+%\frac{\ell}{2} \cdot \log_2{\frac{{m}}{\ell}} \ge \lambda,
+\ell\cdot(\log_2{m})\cdot\min{(0.93,1-1/d)} \ge \lambda,
+~~{m} \ge 4\ell,
+&&\text{(LSPN)},\\
+%
+&{m}-n \ge 2 \lambda, &&\text{(Generic birthday)}.
+\end{align*}
+
+The parameters allow for a trade-off, mainly between the ciphertext size $m$ (sliding window size in trace-based attacks) and the number of shares/slots $\ell$/$d$. Understanding security at all trade-off points is an interesting question.
+In order to encourage the cryptanalysis of this symmetric-key cipher and to stay within the range of parameters interesting for the white-box setting, we propose instances in \autoref{tab:minimal-params}. These are based directly on known attacks and include no additional margin, which would be necessary to prevent various optimizations and tricks (such as clamping/filtering). For more conservative parameters, we suggest to increase $m$ by 50\%, which would significantly increase combinatorial difficulty of the instances. We also provide a rough slowdown estimate based on benchmark on 2-round AES circuit using the \texttt{wboxkit}\footnote{See \url{https://github.com/hellman/wboxkit}.} framework. It is based only on $d,\ell$ values since there is no known way of enforcing $m$ / large window size in white-box implementations.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{ccccccl}
+\toprule
+$\lambda$ & $d$ & $\ell$ & $r$ & $m$ & Slowdown & Comment\\
+\toprule
+32 & 2 & 11 & 58 & 80 & $\times$\num{280} & Toy instance\\
+64 & 4 & 16 & 64 & 128 & $\times$\num{1400}& Practical challenge \\
+80 & 5 & 18 & 110 & 200 & $\times$\num{2800}& Minimal security \\
+128 & 8 & 31 & 8 & 256 & $\times$\num{10600}& Hard, compact \\
+128 & 7 & 23 & 351 & 512 & $\times$\num{5600}& Hard, expanded\\
+\bottomrule
+\end{tabular}
+\caption{Suggested cryptanalysis challenges for Haystack-DS+ISW (aggressive). $\lambda$ is given in seconds, $d$ is the number of slots, $\ell$ the number of shares, $r$ the Hay randomness, $m$ the ciphertext size, $m=d\ell+r+1$. For conservative choice, $m$ is increased by 50\% (and set $r=m-d\ell-1)$.
+Slowdown benchmark is based on $d,\ell$ in the example 2-round AES circuit from \texttt{wboxkit}.
+}
+\label{tab:minimal-params}
+\end{table}
+
+% :::
+
+\paragraph{Haystack ciphers from ISW-then-DS}
+We mentioned in \autoref{sec:ISWoDSDSoISW} a difference between the two ways of composing ISW and DS. One may wonder if such a difference can be studied in the Haystack cipher model. Here, we will briefly show how to do this.
+
+We recall that the provably secure DS construction of \cite{EC:BirUdo21} requires to ``refresh'' each AND gate by XORing it with a fresh randomness in a dummy slot and with 0 in the main slot. In a way, it requires a ``pre-shuffled'' encoding of the 0 value. The key difference between the DS-then-ISW and ISW-then-DS constructions is whether refreshing is done before applying ISW or afterward. In the latter case, the pre-shuffled refreshing bits for ANDs inside the ISW multiplication gadget are not protected by ISW. This leads to presence of the pre-shuffled encodings of 0 in the computations. One can model this in a Haystack cipher by including such information in the ciphertext. An interpretation of this is that we include intermediate gadget data inside the ciphertext, which is still in line with the Haystack model idea as long as no data dependencies are leaked. We conclude that analyzing such variation is also useful to have a more complete understanding of the countermeasure.
+
+% -------------
+
+\subsubsection{Haystack ciphers from S5}
+It is easy to adapt the above definition to define the Haystack-S5 cipher. We recall that the idea of the S5 scheme, explained in more detail in the previous \autoref{chap:S5} is to use the same ISW randomness and to shuffle only one share with its dummies.
+
+\begin{definition}[Haystack-S5]
+\label{def:haystack-s5}
+For integers $d,\ell \in \Z_{>0}$, define
+\begin{multline}
+\Enc^{\text{S5}}_{d,\ell}:~~
+\F_2^n \to \F_2^{n(d+\ell-1)+\epsilon}:~~
+\vec{p} \mapsto
+\vec{f}
+~||~ 
+(\vec{t}'_2,\ldots,\vec{t}'_{\ell})
+\\
+~||~
+\Shuf_{\vec{f}}(
+\vec{p} + \vec{t}'_{2} + \ldots + \vec{t}'_{\ell},
+\vec{t}_2,
+\ldots,
+\vec{t}_d),
+\end{multline}
+where each $\vec{t}_{i}, \vec{t}'_{j} \in \F_2^n$, $2 \le i \le \ell$, $2 \le j \le d$ is sampled uniformly at random, $\vec{f} \in \F_2^{\epsilon}$ is the shuffling seed sampled uniformly at random.
+Furthermore, define $\text{Haystack}_r\text{-}\text{S5}_{d,\ell}=(E_{\vec{k},d,\ell,r},D_{\vec{k},d,\ell,r})$ as the corresponding Haystack cipher with $r$ random bits and ciphertext size $m=n(d+\ell-1)+\epsilon+r$.
+\end{definition}
+
+For the analysis of the countermeasure/cipher, we refer to the previous \autoref{chap:S5}.
+
+% :::
+
+\subsubsection{Haystack ciphers from Public-DS}
+
+The authors of \cite{EC:BirUdo21} conjectured that the dummy shuffling scheme remains secure even if the separation of the slots is public and, furthermore, they are statically shuffled by the same permutation. They called this scheme \emph{public} dummy shuffling. We describe the corresponding Haystack cipher combined with the ISW masking scheme. Note that this simplification restricts the Haystack static shuffling, and thus we have to define the encryption scheme from scratch (and not using \autoref{def:haystack}).
+
+\begin{definition}[Haystack-PubDS+ISW]
+\label{def:haystack-pubds-isw}
+For integers $d,\ell \in \Z_{>0}$, we define $\text{Haystack}_r\text{-}\text{PubDS}_d\text{+}\text{ISW}_{\ell}=(E_{\vec{k},d,\ell,r},D_{\vec{k},d,\ell,r})$ where
+\begin{multline}
+E_{\vec{k},d,\ell,r}(\vec{p}):~~
+\F_2^n \to \F_2^{d(n\ell+r)+\epsilon}:~~
+\vec{p} \mapsto \vec{f} ~||~ \Shuf_{\vec{f}}%
+\big(\\
+\begin{array}{l}
+\Shuf_{\vec{k}}(\vec{p} + \vec{t}_{1,2} + \ldots + \vec{t}_{1,\ell}, \vec{t}_{1,2}, \ldots, \vec{t}_{1,\ell}, \$^r),\\
+\Shuf_{\vec{k}}(\vec{t}_{2,1},\ldots,\vec{t}_{2,\ell},\$^{r}),\\
+\vdots\\
+\Shuf_{\vec{k}}(\vec{t}_{d,1},\ldots,\vec{t}_{d,\ell},\$^{r})
+~~\big),
+\end{array}
+\end{multline}
+each $\vec{t}_{i,j} \in \F_2^n$ is sampled uniformly at random and $\$^r$ denotes fresh $r$ random bits on each invocation, $\vec{f} \in \F_2^{\epsilon}$ is the shuffling seed sampled uniformly at random. 
+\end{definition}
+
+Since there are no known attacks specific to public dummy shuffling, we conjecture that its security is comparable to the standard dummy shuffling and encourage further cryptanalysis using parameters suggested for Haystack-DS+ISW (and an analogous conjecture), with a slight adaptation to accommodate the loss of combinatorial complexity, due to the each slot being shuffled separately by the same permutation. Concretely, the ciphertext size should be multiplied by $d$, implying accordingly increased $r$.
+
+% :::
+
+
+% ----------------------
+\subsection{Haystack-FHE}
+
+The reduction between white-box countermeasures to the Haystack ciphers is one-sided in the applicability sense: there are numerous symmetric-key encryption schemes widely believed to be secure (both IND-CPA and IND-CCA); however, one cannot define a countermeasure from an arbitrary cipher. An additional requirement is the homomorphic property: there should be a relatively efficient (and secure) way to manipulate the Haystack encryptions in order to compute something on the underlying data.
+
+This observation clearly suggests that we could use fully homomorphic encryption (FHE). Indeed, it would be trivial to achieve CPA-security of the Haystack cipher by a reduction from CPA-security of the FHE scheme. 
+In this way, FHE schemes already provide a solution to the white-box countermeasure problem. However, this approach has several downsides.
+
+First, FHE schemes are orders of magnitude slower than typical masking or shuffling schemes. This makes it much less practical, especially since a full obfuscation solution needs many more components and abstraction layers (this approach is in fact used in iO bootstrapping techniques \cite{iOsurvey}). A potential solution could be achieved by using a significantly down-scaled FHE cipher and gaining security from the Haystack shuffling instead.
+
+Second, FHE schemes do not provide integrity protection (when ciphertexts of separate bits are concatenated), which, as we will discuss in the next section, is a very serious problem for using in white-box designs.
+
+%Constructing a secure Haystack 
+%%{provable security reduction from FHE security; very slow; although feasible to run, hard to put more protections on top - see CCA insecurity}
+
+
+
+% ==================
+% ==================

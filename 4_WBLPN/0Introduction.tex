@@ -1,0 +1,51 @@
+\SecDef{intro}{Introduction}
+
+In \cite{TCHES:SekEisLis21}, Seker, Eisenbarth, and Liskiewicz proposed a scheme, the SEL masking scheme, that allows having an arbitrarily large amount of linear shares, protecting them from DCA attacks. In addition, they generalized the construction to higher degrees but only provided concrete gadgets for the cubic variant, provably secure against a quadratic generalization of the LDA attack.
+
+%Furthermore, Biryukov and Udovenko showed in \cite{EC:BirUdo21} that \emph{dummy shuffling} technique also prevents LDA, but has to be combined with the ISW masking to prevent DCA. The scheme introduces copies of the function's implementation (called slots), but only one of them is processing the actual input, while the others process pseudorandom data. The right slot is chosen pseudorandomly depending on the input.
+
+The works \cite{JCEng:GPRW20,EC:BirUdo21} proposed the Higher Degree Decoding Attack (HDDA), that, for a degree $\Ord$, can break any masking scheme with the decoding function of algebraic degree at most $\Ord$. In addition, a standard side-channel attack against the ISW masking is the \emph{higher-order DPA}. Its adaptation to the white-box context is called Higher-Order Differential Computation Analysis (HODCA), and was studied in \cite{COSADE:BRVW19,TCHES:GouRivWan20,TCHES:TGCX23}. An order-$\Ord$ HODCA
+can break any masking scheme
+with at most $\Ord$ linear shares, even if it is applied on top of dummy shuffling. The works \cite{TCHES:GouRivWan20,TCHES:TGCX23} also showed that when \emph{data-dependency} information from the implementation is available, the higher-order attack variants can be significantly improved. Effectively, the data-dependency information allows one to reduce the attacked window size (\autoref{subsec:LocalAttacks}).
+
+For example, consider a sensitive binary variable $x$ shared with quadratic SEL masking using three linear shares:
+\begin{equation*}
+    x = x_1 \oplus x_2 \oplus x_3 \oplus x_4x_5
+    \label{eq:1}
+\end{equation*}
+A white-box implementation employing this scheme and exposing all the shares can be broken using HODCA of order 3, since there are three linear shares, and their \textsc{xor}-combination $x_1 \oplus x_2 \oplus x_3$ correlates with the sensitive variables $x$. It is also susceptible to  the degree-2 HDDA, since the degree of this polynomial in $\mathbb{F}_2[x_1,x_2,x_3,x_4,x_5]$ is two. However, HODCA and HDDA have exponential complexity in their order/degree,
+rapidly becoming infeasible.
+
+Previous works \cite{AC:BirUdo18,EC:BirUdo21} suggested the possibility of applying the Learning Parity with Noise (LPN) techniques to the white-box setting. The idea is that a linear one can still approximate a nonlinear countermeasure. In the example above, $x$ is equal to $x_1 \oplus x_2 \oplus x_3$ addition 75\% of the time (whenever $x_4x_5=0$). The LDA countermeasures (including \cite{TCHES:SekEisLis21}) already gave lower bounds on the approximation error of their gadgets/circuits by linear functions.
+However, the application of the LPN method to the white-box setting has not yet been studied, and these bounds so far played an abstract role, as it is entirely unclear how they relate to the theoretical and practical security of white-box implementations employing these protections.
+
+\paragraph{Our contribution}
+The main contribution of this work is the confirmation, development, and demonstration of the applicability of the LPN attack in practice. We denote our resulting instantiation by WBLPN to distinguish it from the general LPN problem. We analyze and benchmark the attack across several use cases, both theoretically and in practice, and outline directions for strengthening countermeasures. Our primary motivation is to gain a deeper understanding of the feasibility of LPN attacks, enabling the design of new countermeasures, such as higher-degree masking schemes.
+
+The WBLPN attack can be viewed as a combination of the LDA and DCA attacks. It is most efficient in cases when the masking decoding polynomial can be well \emph{approximated} approximated by a linear function.
+The complexity of the WBPLPN attack does not directly depend on the number of linear shares (but may do so indirectly through the window size), which is its main advantage over HODCA.
+Our results show that LPN-based attacks are often practical and pose new threats to countermeasures previously deemed secure against automated attacks such as (HD)DA and (HO)DCA. In particular, counter-intuitively, the generalized masking scheme from \cite{TCHES:SekEisLis21} gets weaker against the WBLPN attack as its degree grows; the dummy shuffling scheme from \cite{EC:BirUdo21} may be weak against the WBLPN attack when a tiny number of dummy slots is used.
+
+\begin{enumerate}
+    \item \emph{(White-box LPN attack)}
+    We show and formalize how various white-box countermeasures can be modeled as an LPN problem, and how algorithms for solving LPN can be applied to break various protections.  For illustration and benchmark purposes, we focus on the general SEL-masking family of schemes \cite{TCHES:SekEisLis21}, but also consider the dummy shuffling protection \cite{EC:BirUdo21}.
+
+\item \emph{(LPN attack instantiation)}
+    We instantiate the WBLPN attack with the Pooled Gauss algorithm \cite{C:EssKubMay17}, which is highly efficient for small LPN instances arising in practical white-box attacks. 
+    In particular, we demonstrate how it can be adapted to accommodate the specifics of the white-box setting.
+
+\item \emph{(Complexity analysis and comparison)}
+We compare the complexities of the new WBLPN attack against the (HO)DCA and (HD)DA in the cases of SEL-masking schemes and dummy shuffling, both theoretically and experimentally\footnote{
+The source code is available at \url{https://github.com/cryptolu/whitebox-LPN}~.
+}. The comparison clearly demonstrates cases when the WBLPN attack is outperforming alternative techniques.
+
+\item \emph{(Countermeasures)}
+We discuss potential countermeasures against white-box LPN and show how to amplify the approximation error of a nonlinear masking scheme by composing it with a linear masking scheme.
+
+\item \emph{(Higher-degree WBLPN)}
+Finally, we discuss a higher-degree generalization of the WBLPN attack and its potential targets.
+\end{enumerate}
+
+\paragraph{Outline}
+We show in \autoref{sec:relating} how an LPN-problem-solving algorithm can be used to perform an automated attack in the white-box context. We then recall and adapt the Pooled Gauss algorithm in \autoref{sec:PooledGaussWB} to provide a concrete LPN-based white-box attack, as described in \cite{C:EssKubMay17}. 
+\autoref{sec:TimeComparison} follows up with a detailed performance comparison of attacks. In \autoref{sec:countermeasure}, we discuss how to secure countermeasures against the LPN attack. Finally, in \autoref{sec:HOWBLPN} we describe a higher-degree generalization of the LPN attack.

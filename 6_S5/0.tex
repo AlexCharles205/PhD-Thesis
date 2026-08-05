@@ -1,0 +1,39 @@
+\label{chap:S5}
+
+\subimport{}{macros.tex}
+
+\def\Draft{0}
+\def\SecParam{0}
+
+In this chapter, I will present work that will be published in CHES 2026, in collaboration with Aleksei Udovenko. Since the FLDA attack presented in \autoref{chap:FLDA}, no countermeasure is secure against such attacks. In this work, we demonstrate that combining Dummy Shuffling (EUROCRYPT 2021) with ISW masking (CRYPTO 2003) yields a circuit that provides algebraic, correlation, and filtering security, the necessary conditions to withstand state-of-the-art automated attacks. We also demonstrate that applying these two countermeasures in the opposite order results in a significantly stronger higher-order filtering (HOF) attack, underscoring the importance of the order of application for the combined countermeasures. We also propose a new masking scheme called \textit{S5}, which stands for Semi-Shuffled Secret Sharing Scheme, that merges Dummy Shuffling and ISW in a single countermeasure more efficiently than a direct composition. The complexities of the best attack known are displayed in \autoref{tab:S5recap}.
+
+\begin{table}[htbp]
+    \centering
+    \begin{tabular}{llllc}
+        Countermeasure & Reference & Attack & Time, $O(\cdot)$ & Traces, $O(\cdot)$ \\
+        \midrule       
+        SEL$_{\ell,d}$ & \cite{TCHES:SekEisLis21} & FLDA & $\mathcal{W}^{\omega+1}+|\mathcal{K}|\mathcal{W}$ & $\mathcal{W}$  \vspace{1em}\\
+
+        \multirow{2}{*}{DS$_s\circ$ISW$_\ell$} & \multirow{2}{*}{\autoref{chap:S5}} & HODCA$_{\ell}$ & $|\mathcal{K}|C_{\mathcal{N},\tau}\mathcal{W}^{\ell}$ & $C_{\mathcal{N},\tau}$ \\
+        & & HOF$_s$LDA & $\mathcal{W}^{\omega+s} + |\mathcal{K}|\mathcal{W}^{s}$    & $2^s\mathcal{W}$  \vspace{1em}\\
+
+        \multirow{2}{*}{ISW$_\ell\circ$DS$_s$} & \multirow{2}{*}{\autoref{chap:S5}} & HODCA$_{\ell}$ & $|\mathcal{K}|C_{\mathcal{N},\tau}\mathcal{W}^{\ell}$ & $C_{\mathcal{N},\tau}$ \\
+        & & HDDA$_s$ & $\mathcal{W}^{s\omega} +|\mathcal{K}|\mathcal{W}^{s}$  & $\mathcal{W}^s$ \vspace{1em}\\
+
+        \multirow{2}{*}{S5$_{\ell,s}$} & \multirow{2}{*}{\autoref{chap:S5}} & HODCA$_{\ell}$ & $|\mathcal{K}|C_{\mathcal{N},\tau}\mathcal{W}^{\ell}$ & $C_{\mathcal{N},\tau}$ \\
+        & & HOF$_s$LDA & $\mathcal{W}^{\omega+s} + |\mathcal{K}|\mathcal{W}^{s}$    & $2^s\mathcal{W}$  \vspace{1em}\\
+    \end{tabular}
+    \caption{Summary of time and trace complexity of local white-box attacks against different masking schemes, with $\ell$, $s$ and $d$ denoting the numbers of linear shares, number of dummy slots, and nonlinear shares respectively; $\W$ is the subset size; $\omega\approx2.8$ is the matrix multiplication exponent; $|\K|$ is the number of selection functions ($\ge4096$ for the AES).
+    }
+    \label{tab:S5recap}
+\end{table}
+\pagebreak
+\myminitoc
+
+\subimport{}{0Introduction.tex}
+\subimport{}{1Combining.tex}
+\subimport{}{2S5.tex}
+\subimport{}{3Security.tex}
+\subimport{}{4Conclusion.tex}
+
+%\subimport{}{Updated.tex}

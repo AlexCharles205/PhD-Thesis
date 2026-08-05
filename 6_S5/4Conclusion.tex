@@ -1,0 +1,8 @@
+\section{Conclusion}
+    The filtering attack we presented in \autoref{chap:FLDA} left no viable countermeasures against the non-invasive local attacks. In this article, we provided two new viable options by extending the work of \cite{EC:BirUdo21}, effectively thwarting each of such attacks in the literature.
+
+    While resisting non-invasive local attacks is a great step towards a secure white-box countermeasure, the question of local attacks has not yet been completely answered. Indeed, as highlighted in the next \autoref{chap:Haystack}, invasive local attacks, also known as fault attacks, are still a real threat in the white-box setting, and our countermeasures are not secure against them. Furthermore, other types of attacks in the white-box setting, such as data dependency analysis \cite{TCHES:TGCX23}, can also be mounted against an implementation applying only our schemes. Lastly, the Dummy Shuffling supposition of \cite{EC:BirUdo21} that only the second evaluation phase is secure is a strong assumption. While it effectively carries a lot of security and fits the Haystack local attack model of the next \autoref{chap:Haystack}, the first input-encoding phase which contains the Pseudo-Random Number Generation and the flag derivation could be subject to future attacks and need to be studied in future works.
+
+% \section*{Acknowledgments}
+% We would like to thank the anonymous reviewers and the shepherd for their useful comments and suggestions. 
+% This research was funded in part by the Luxembourg National Research Fund (FNR), by the project CryptoFin C22/IS/17415825, it is in the scope of grant reference NCER22/IS/16570468/NCER-FT, and in part by the project PQseal C24/IS/18978392.
