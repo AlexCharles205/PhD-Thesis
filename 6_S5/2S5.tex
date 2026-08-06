@@ -38,15 +38,14 @@ The natural idea would be to apply the refresh function of \autoref{alg:DSrefres
 
 Instead, we generate a shuffled random vector, which we transform into a $(\ell+s-1)\times\ell$ matrix $R$ by sharing each of its $s$ values over $\ell-1$ shares. \textsc{Xor}ing $A$ and $R$ gives a refreshed matrix that respects the two constraints and, as detailed in \autoref{sec:securityanalysis}, ensures security. The creation of this matrix, denoted by \textit{Shared shuffled randomness}, is given in \autoref{alg:S5ssr}.
 
-\begin{algorithm}[htb]
+\begin{algorithm}[htbp]
     \caption{S5's Shared shuffled randomness (SSR)}
     \label{alg:S5ssr}
-    \textbf{Inputs:}\\
-    \hspace*{0.3cm} \bull $s-1 + \frac{s\ell(\ell-1)}{2}$ fresh randomness \\
-    \hspace*{0.3cm} \bull the flags $f$\\
-    \textbf{Output:} A two dimensional array $R$ containing $s$ vectors of $\ell-1$ elements such that\\
-    \hspace*{1.4cm}$\text{DecodeDS}_f((R_{1,1}\oplus\cdots\oplus R_{1,\ell-1}),\cdots,(R_{s,1}\oplus\cdots\oplus R_{s,\ell-1}))=0$
     \begin{algorithmic}[1]
+        \Require
+        \Statex \bull $s-1 + \frac{s\ell(\ell-1)}{2}$ fresh randomness
+        \Statex \bull the flags $f$
+        \Ensure A two dimensional array $R$ containing $s$ vectors of $\ell-1$ elements such that $\text{DecodeDS}_f((R_{1,1}\oplus\cdots\oplus R_{1,\ell-1}),\cdots,(R_{s,1}\oplus\cdots\oplus R_{s,\ell-1}))=0$
         \State $S\gets$ shuffled random vector
         \For{$k\in(1,\cdots, s)$}
             \State $R_k\gets (S_k,0,\cdots,0)$, s.t. $|R_k|=\ell-1$
@@ -67,13 +66,13 @@ Instead, we generate a shuffled random vector, which we transform into a $(\ell+
 \begin{algorithm}[htb]
     \caption{S5's Encoding function}
     \label{alg:S5encode}
-    \textbf{Input:}\\
-    \hspace*{0.3cm} \bull A bit variable $z$ to share\\
-    \hspace*{0.3cm} \bull $\ell+s-2$ fresh random values\\
-    \hspace*{0.3cm} \bull The flags $f$\\
-    \textbf{Output:} The shares $(z_1,\cdots,z_{\ell-1},z_{\ell,1},\cdots,z_{\ell,s})$, such that\\
-    \hspace*{4.4em}$\texttt{DecodeS5}_f((z_1,\cdots,z_{\ell-1},z_{\ell,1},\cdots,z_{\ell,s}))=z$
     \begin{algorithmic}[1]
+        \Require
+        \Statex \bull A bit variable $z$ to share
+        \Statex \bull $\ell+s-2$ fresh random values
+        \Statex \bull The flags $f$
+        \Ensure The shares $(z_1,\cdots,z_{\ell-1},z_{\ell,1},\cdots,z_{\ell,s})$, such that :
+        \Statex $\texttt{DecodeS5}_f((z_1,\cdots,z_{\ell-1},z_{\ell,1},\cdots,z_{\ell,s}))=z$
         \For{$i\in(1\cdots\ell-1)$}
             \State $z_i\gets\$$
         \EndFor
@@ -155,15 +154,16 @@ The \textsc{and} gadget is depicted in \autoref{alg:S5and} and uses the Refresh 
 \begin{algorithm}[htbp]
     \caption{S5's \textsc{and} gadget}
     \label{alg:S5and}
-    \textbf{Inputs:} \\
-    \hspace*{0.3cm} \bull $(x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s})$ s.t. $\texttt{DecodeS5}_f((x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s}))=x$\\
-    \hspace*{0.3cm} \bull $(y_1\cdots y_{\ell-1},y_{\ell,1}\cdots y_{\ell,s})$ s.t. $\texttt{DecodeS5}_f((y_1\cdots y_{\ell-1},y_{\ell,1}\cdots y_{\ell,s}))=y$\\
-    \hspace*{0.3cm} \bull One shared shuffled randomness (SSR$_f$, \autoref{alg:S5ssr})\\
-    \hspace*{0.3cm} \bull Two shuffled random vectors (Refresh$_f$, \autoref{alg:S5refresh})\\
-    \hspace*{0.3cm} \bull $\frac{\ell(\ell-1)}{2}$ fresh randomness\\
-    \textbf{Output:} \\
-    \hspace*{0.3cm} \bull $(z_1\cdots z_{\ell-1},z_{\ell,1}\cdots z_{\ell,s})$ s.t. $\texttt{DecodeS5}_f((z_1\cdots z_{\ell-1},z_{\ell,1}\cdots z_{\ell,s}))=x\cdot y$\\
     \begin{algorithmic}[1]
+        \Require
+        \Statex \bull $(x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s})$ s.t. $\texttt{DecodeS5}_f((x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s}))=x$
+        \Statex \bull $(y_1\cdots y_{\ell-1},y_{\ell,1}\cdots y_{\ell,s})$ s.t. $\texttt{DecodeS5}_f((y_1\cdots y_{\ell-1},y_{\ell,1}\cdots y_{\ell,s}))=y$
+        \Statex \bull One shared shuffled randomness (SSR$_f$, \autoref{alg:S5ssr})
+        \Statex \bull Two shuffled random vectors (Refresh$_f$, \autoref{alg:S5refresh})
+        \Statex \bull $\frac{\ell(\ell-1)}{2}$ fresh randomness
+        \Ensure
+        \Statex \bull $(z_1\cdots z_{\ell-1},z_{\ell,1}\cdots z_{\ell,s})$ s.t. $\texttt{DecodeS5}_f((z_1\cdots z_{\ell-1},z_{\ell,1}\cdots z_{\ell,s}))=x\cdot y$
+        \Statex
 
         \State $(x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s}) \gets \text{Refresh}_f((x_1\cdots x_{\ell-1},x_{\ell,1}\cdots x_{\ell,s}))$
         \State $(y_1\cdots y_{\ell-1},y_{\ell,1}\cdots y_{\ell,s}) \gets \text{Refresh}_f((y_1\cdots y_{\ell-1},y_{\ell,1}\cdots y_{\ell,s}))$
@@ -231,12 +231,15 @@ The \textsc{and} gadget is depicted in \autoref{alg:S5and} and uses the Refresh 
 \begin{algorithm}[htb]
     \caption{S5's shuffled \texorpdfstring{Refresh$_f$}{Refresh-f} gadget}
     \label{alg:S5refresh}
-    \textbf{Inputs:}\\
-    \hspace*{0.3cm} \bull$(x_1,\cdots, x_{\ell-1},x_{\ell,1},\cdots, x_{\ell,s})$ s.t. $\texttt{DecodeS5}_f((x_1,\cdots, x_{\ell-1},x_{\ell,1},\cdots, x_{\ell,s}))=x$\\
-    \hspace*{0.3cm} \bull $s-1$ fresh randomness \\
-    \hspace*{0.3cm} \bull the flags $f$\\
-    \textbf{Output:} $(x_1,\cdots, x_{\ell-1},\Tilde{x}_{\ell,1},\cdots, \Tilde{x}_{\ell,s})$ s.t. $\texttt{DecodeS5}_f((x_1,\cdots, x_{\ell-1},\Tilde{x}_{\ell,1},\cdots, \Tilde{x}_{\ell,s}))=x$
     \begin{algorithmic}[1]
+        \Require
+        \Statex \bull$(x_1,\cdots, x_{\ell-1},x_{\ell,1},\cdots, x_{\ell,s})$ such that
+        \Statex \hspace{1em}$\texttt{DecodeS5}_f((x_1,\cdots, x_{\ell-1},x_{\ell,1},\cdots, x_{\ell,s}))=x$
+        \Statex \bull $s-1$ fresh randomness 
+        \Statex \bull the flags $f$
+        \Ensure $(x_1,\cdots, x_{\ell-1},\Tilde{x}_{\ell,1},\cdots, \Tilde{x}_{\ell,s})$ such that
+        \Statex \hspace{1em}$\texttt{DecodeS5}_f((x_1,\cdots, x_{\ell-1},\Tilde{x}_{\ell,1},\cdots, \Tilde{x}_{\ell,s}))=x$
+    
         \State $S\gets $ shuffled random vector
         \State $(x_1\cdots x_{\ell-1},\Tilde{x}_{\ell,1}\cdots \Tilde{x}_{\ell,s})\gets(x_1\cdots x_{\ell-1},x_{\ell,1}\oplus S_1,\cdots, x_{\ell,s}\oplus S_s)$
         \State\Return{$(x_1,\cdots, x_{\ell-1},\Tilde{x}_{\ell,1},\cdots, \Tilde{x}_{\ell,s})$}
